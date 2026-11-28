@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { COLUMN_SHOWN, guideAllows, guideStep, needsGuide, needsMapHint, tipOnBlockedTap, tipOnFullBelt, tipAllowed, tipOnLevelStart, tipOnReturn, tipsAnticipated, tipsPresent } from '../src/core/onboarding';
+import { COLUMN_SHOWN, guideAllows, guideStep, needsGuide, needsMapHint, showsLeftoverHints, tipOnBlockedTap, tipOnFullBelt, tipAllowed, tipOnLevelStart, tipOnReturn, tipsAnticipated, tipsPresent } from '../src/core/onboarding';
 import { defaultProgress, markTipSeen, sanitize } from '../src/core/progress';
 import { BLUE, RED, YELLOW, level } from './helpers';
 import levelsJson from '../src/levels/levels.json' with { type: 'json' };
 import { parseLevel, type LevelDef } from '../src/core/level';
+import { levelCases } from '../src/core/leftover';
 
 describe('onboarding', () => {
   const first = level(['RR'], [[[RED, 2]]], { id: 1 });
@@ -265,3 +266,53 @@ describe('anticipated cards (#225)', () => {
   });
 });
 
+
+describe('"↩N" pills wait for their card (#293)', () => {
+  const all = (levelsJson as LevelDef[]).map(parseLevel);
+
+  it('shows the pills only once "why it came back" is seen or open', () => {
+    expect(showsLeftoverHints([], null)).toBe(false);
+    expect(showsLeftoverHints(['guide', 'slots', 'blocked'], null)).toBe(false);
+    // Another card open does not count: the pills still wait for theirs.
+    expect(showsLeftoverHints(['guide', 'slots'], 'slots')).toBe(false);
+    expect(showsLeftoverHints(['guide', 'slots'], 'ice')).toBe(false);
+    // Open now: the first pills appear behind the card that names them.
+    expect(showsLeftoverHints([], 'leftover')).toBe(true);
+    expect(showsLeftoverHints(['guide', 'slots'], 'leftover')).toBe(true);
+    // Seen: always, whatever card is open.
+    expect(showsLeftoverHints(['leftover'], null)).toBe(true);
+    expect(showsLeftoverHints(['slots', 'leftover'], 'belt')).toBe(true);
+  });
+
+  it('in a fresh run played in order, no level shows a pill before the card, and the card comes by level 3', () => {
+    const seen: string[] = ['guide'];
+    let cardAt = 0;
+    for (const lv of all) {
+      const start = tipOnLevelStart(lv, seen);
+      const pills = levelCases(lv).canReturn && showsLeftoverHints(seen, start);
+      if (pills && !cardAt) cardAt = lv.id;
+      // A level that shows pills either has seen the card already or opens it at its start.
+      if (pills) expect(seen.includes('leftover') || start === 'leftover').toBe(true);
+      if (start) seen.push(start);
+      // Level 2 shows the slots card at the first return (`tipOnReturn`), not at its start.
+      if (lv.id === 2) seen.push(tipOnReturn(true, seen) ?? '');
+      if (seen.includes('leftover')) break;
+    }
+    expect(seen).toContain('leftover');
+    expect(cardAt).toBeGreaterThan(0);
+    expect(cardAt).toBeLessThanOrEqual(3);
+  });
+
+  it('a level whose start card is another one keeps its pills hidden; the next level opens "why it came back"', () => {
+    // As in the T26 playtest: everything seen but "why it came back", and a level that opens another card first.
+    const base = ['guide', 'slots', 'belt', 'blocked'];
+    const other = all.find((lv) => levelCases(lv).canReturn && tipsPresent(lv).length > 0)!;
+    const start = tipOnLevelStart(other, base);
+    expect(start).not.toBe('leftover');
+    expect(showsLeftoverHints(base, start)).toBe(false);
+    // Once that card is seen, the same level would open "why it came back" and its pills with it.
+    const after = [...base, ...tipsPresent(other)];
+    expect(tipOnLevelStart(other, after)).toBe('leftover');
+    expect(showsLeftoverHints(after, tipOnLevelStart(other, after))).toBe(true);
+  });
+});
