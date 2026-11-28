@@ -152,3 +152,37 @@ export function fitHeaderTitle(text: string, size: number, minSize: number, avai
   while (cut > 1 && measure(`${text.slice(0, cut).trimEnd()}…`, minSize) > available) cut -= 1;
   return { text: `${text.slice(0, cut).trimEnd()}…`, fontSize: minSize };
 }
+
+/** Gap between the current level's ring and its name on the map (#277): clears the "hard" diamond on the ring too. */
+export const NODE_LABEL_GAP = 16;
+/** Margin kept between the current level's name and the screen edge (#277). */
+export const NODE_LABEL_MARGIN = 16;
+
+export interface NodeLabel extends FittedTitle {
+  /** The text's anchor: its left edge when `originX` is 0, its right edge when it is 1. */
+  x: number;
+  originX: 0 | 1;
+}
+
+/**
+ * Places the current level's name beside its node (#277): it starts `NODE_LABEL_GAP` past the ring, on the side with
+ * more room, and grows away from the node, so a long name never covers the circle. If it does not fit before the
+ * screen margin it shrinks to `minSize`, then is cut with an ellipsis (the rule of `fitHeaderTitle`).
+ * `ringRadius` is the drawn outer radius of the node, its stroke included.
+ */
+export function placeNodeLabel(
+  nodeX: number,
+  ringRadius: number,
+  width: number,
+  text: string,
+  size: number,
+  minSize: number,
+  measure: (s: string, fontSize: number) => number,
+): NodeLabel {
+  const reach = ringRadius + NODE_LABEL_GAP;
+  const rightRoom = width - NODE_LABEL_MARGIN - (nodeX + reach);
+  const leftRoom = nodeX - reach - NODE_LABEL_MARGIN;
+  const right = rightRoom >= leftRoom;
+  const fit = fitHeaderTitle(text, size, minSize, Math.max(0, right ? rightRoom : leftRoom), measure);
+  return { ...fit, x: right ? nodeX + reach : nodeX - reach, originX: right ? 0 : 1 };
+}
