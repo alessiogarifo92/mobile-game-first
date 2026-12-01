@@ -3,7 +3,7 @@ import { COLOR_CODES } from '../../core/colors';
 import { LANGUAGES, LANGUAGE_NAMES } from '../../core/i18n';
 import { VIEW } from '../../core/layout';
 import {
-  HEADER_MIN_SIZE, HEADER_TEXT_GAP, MAP, clampScroll, computeMapLayout, currentLevel, fitHeaderTitle, inertia, keyScrollDelta, mapTapTarget, scrollToLevel, type MapLayout,
+  HEADER_MIN_SIZE, HEADER_TEXT_GAP, MAP, clampScroll, computeMapLayout, currentLevel, fitHeaderTitle, inertia, keyScrollDelta, mapTapTarget, placeNodeLabel, scrollToLevel, type MapLayout,
 } from '../../core/mapLayout';
 import { moreLevelsComing, stageInfo } from '../../core/stages';
 import { needsMapHint } from '../../core/onboarding';
@@ -28,6 +28,8 @@ const DRAG_THRESHOLD = 12;
 const UNIVERSE_BAR = { y: 186, w: 600, h: 72 } as const;
 /** Half-diagonal of the "hard" diamond on a map node (#73) and of its paper edge. */
 const HARD_MARK = { radius: 13, edge: 17 } as const;
+/** Smallest font the current level's name shrinks to before it is cut (#277), as for the stage headers. */
+const NODE_LABEL_MIN_SIZE = HEADER_MIN_SIZE;
 
 /** Scrolling map of one universe: one section per stage, a fixed title bar with the universe's progress, settings panel. */
 export class MenuScene extends Phaser.Scene {
@@ -47,6 +49,8 @@ export class MenuScene extends Phaser.Scene {
   private settingsButtons: Record<string, { x: number; y: number }> = {};
   /** The universe on the map (#91): its levels only, at most 100 nodes. */
   private universe = 1;
+  /** Bounds of the current level's name once drawn (#277), for the e2e checks. */
+  private currentLabel: { id: number; text: string; fontSize: number; left: number; right: number; top: number; bottom: number } | null = null;
 
   constructor() {
     super('menu');
@@ -84,6 +88,7 @@ export class MenuScene extends Phaser.Scene {
     this.drawPath();
     this.drawHeaders(progress.completed);
     this.hint = null;
+    this.currentLabel = null;
     this.drawNodes(progress.completed, progress.unlocked, current);
     if (needsMapHint(progress.completed, progress.seenTips)) this.drawHint(current);
     if (this.comingSoon) {
@@ -157,7 +162,16 @@ export class MenuScene extends Phaser.Scene {
       this.lazy(n.y, () => label(this, n.x, n.y, String(n.id), isCurrent ? THEME.type.md : THEME.type.sm, done ? '#ffffff' : THEME.inkCss)
         .setAlpha(open ? 1 : 0.35));
       if (isCurrent) {
-        this.lazy(n.y, () => label(this, n.x + (n.x < VIEW.width / 2 ? 140 : -140), n.y, levelTitle(n.id), THEME.type.sm, THEME.inkCss));
+        // #277: the name starts past the ring and grows away from it; a long one shrinks, then is cut, before the edge.
+        this.lazy(n.y, () => {
+          const text = label(this, 0, n.y, '', THEME.type.sm, THEME.inkCss);
+          const fit = placeNodeLabel(n.x, r + 3, VIEW.width, levelTitle(n.id), THEME.type.sm, NODE_LABEL_MIN_SIZE,
+            (s, size) => text.setFontSize(size).setText(s).width);
+          text.setFontSize(fit.fontSize).setText(fit.text).setOrigin(fit.originX, 0.5).setX(fit.x);
+          const b = text.getBounds();
+          this.currentLabel = { id: n.id, text: fit.text, fontSize: fit.fontSize, left: b.left, right: b.right, top: b.top, bottom: b.bottom };
+          return text;
+        });
         if (!this.reducedMotion()) this.tweens.add({ targets: target, alpha: 0.75, duration: 700, yoyo: true, repeat: -1 });
       }
     }
@@ -414,6 +428,7 @@ export class MenuScene extends Phaser.Scene {
       language: getProgress().language,
       settingsButton: { x: VIEW.width - 70, y: this.scroll + 50 },
       mapHint: this.hint,
+      currentLabel: this.currentLabel,
     });
   }
 }

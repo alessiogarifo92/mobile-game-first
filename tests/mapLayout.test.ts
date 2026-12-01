@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  HEADER_TOUCH_HALF_HEIGHT, MAP, fitHeaderTitle, NODE_TOUCH_RADIUS, clampScroll, computeMapLayout, currentLevel, inertia, keyScrollDelta, mapTapTarget, maxScroll, scrollToLevel,
+  HEADER_TOUCH_HALF_HEIGHT, MAP, NODE_LABEL_GAP, NODE_LABEL_MARGIN, fitHeaderTitle, placeNodeLabel, NODE_TOUCH_RADIUS, clampScroll, computeMapLayout, currentLevel, inertia, keyScrollDelta, mapTapTarget, maxScroll, scrollToLevel,
 } from '../src/core/mapLayout';
 
 const levels = Array.from({ length: 100 }, (_, i) => ({ id: i + 1, stage: Math.floor(i / 10) + 1, boss: (i + 1) % 10 === 0 }));
@@ -160,5 +160,67 @@ describe('stage header title fit (#160)', () => {
     expect(fit.fontSize).toBe(20);
     expect(fit.text.endsWith('…')).toBe(true);
     expect(measure(fit.text, fit.fontSize)).toBeLessThanOrEqual(150);
+  });
+});
+
+describe('current level name beside its node (#277)', () => {
+  const measure = (s: string, size: number) => s.length * size * 0.55;
+  const W = 720;
+  const ring = 39; // current node: radius 32 + 4, half of a 6 px stroke
+  const span = (l: ReturnType<typeof placeNodeLabel>) => {
+    const w = measure(l.text, l.fontSize);
+    return l.originX === 0 ? { left: l.x, right: l.x + w } : { left: l.x - w, right: l.x };
+  };
+
+  it('starts past the ring on the right for a node on the left half, growing away from it', () => {
+    const l = placeNodeLabel(200, ring, W, 'Stella scintillante', 28, 20, measure);
+    expect(l).toMatchObject({ originX: 0, x: 200 + ring + NODE_LABEL_GAP, text: 'Stella scintillante' });
+    expect(span(l).left).toBeGreaterThan(200 + ring);
+    expect(span(l).right).toBeLessThanOrEqual(W - NODE_LABEL_MARGIN);
+  });
+
+  it('goes to the left of a node on the right half, its right edge past the ring', () => {
+    const l = placeNodeLabel(520, ring, W, 'La cometa di Halley', 28, 20, measure);
+    expect(l).toMatchObject({ originX: 1, x: 520 - ring - NODE_LABEL_GAP });
+    expect(span(l).right).toBeLessThan(520 - ring);
+    expect(span(l).left).toBeGreaterThanOrEqual(NODE_LABEL_MARGIN);
+  });
+
+  it('keeps a short name at full size', () => {
+    expect(placeNodeLabel(200, ring, W, 'Mela', 28, 20, measure)).toMatchObject({ text: 'Mela', fontSize: 28 });
+  });
+
+  it('on a centred node shrinks a long name to fit, never touching the ring or the edge', () => {
+    const l = placeNodeLabel(360, ring, W, 'Il sistema solare e oltre', 28, 20, measure);
+    expect(l.fontSize).toBeLessThan(28);
+    const { left, right } = span(l);
+    expect(left).toBeGreaterThan(360 + ring);
+    expect(right).toBeLessThanOrEqual(W - NODE_LABEL_MARGIN);
+  });
+
+  it('a centred node takes the right side (ties break to the right)', () => {
+    expect(placeNodeLabel(360, ring, W, 'Mela', 28, 20, measure).originX).toBe(0);
+  });
+
+  it('cuts with an ellipsis a name too long even at the minimum size', () => {
+    const name = 'Un nome lunghissimo che non entra mai sulla mappa';
+    const l = placeNodeLabel(360, ring, W, name, 28, 20, measure);
+    expect(l.fontSize).toBe(20);
+    expect(l.text.endsWith('…')).toBe(true);
+    expect(span(l).right).toBeLessThanOrEqual(W - NODE_LABEL_MARGIN);
+  });
+
+  it('with no room at all still returns one letter and an ellipsis, never a negative space', () => {
+    const l = placeNodeLabel(360, 400, W, 'Stella', 28, 20, measure);
+    expect(l.text).toBe('S…');
+    expect(l.fontSize).toBe(20);
+  });
+
+  it('clears the "hard" diamond drawn on the ring of a boss or a normal node', () => {
+    for (const r of [MAP.radius, MAP.bossRadius]) {
+      const diamondReach = r * 0.78 + 17; // HARD_MARK.edge in MenuScene
+      const l = placeNodeLabel(200, r + 4 + 3, W, 'Stella', 28, 20, measure);
+      expect(l.x - 200).toBeGreaterThan(diamondReach);
+    }
   });
 });
