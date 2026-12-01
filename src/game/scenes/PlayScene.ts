@@ -20,7 +20,7 @@ import {
   beltFull, beltLoad, continueWithExtraSlot, createGame, launchFromColumn, launchFromSlot, step, type GameState, type HitEvent, type Shooter,
 } from '../../core/sim';
 import {
-  COLUMN_SHOWN, guideAllows, guideStep, needsGuide, tipOnBlockedTap, tipOnFullBelt, tipOnLevelStart, tipOnReturn, type CardTip, type GuideStep,
+  COLUMN_SHOWN, guideAllows, guideStep, needsGuide, showsLeftoverHints, tipOnBlockedTap, tipOnFullBelt, tipOnLevelStart, tipOnReturn, type CardTip, type GuideStep,
 } from '../../core/onboarding';
 import { solve, solveFrom, type Move } from '../../core/solver';
 import { missingCells, nearMiss } from '../../core/defeat';
@@ -633,6 +633,8 @@ export class PlayScene extends Phaser.Scene {
     this.tipBox = { y: top, h: h * scale };
     this.tipsShown.push(id);
     this.tip = { id, card };
+    // #293: "why it came back" lets the pills show; draw them now, behind the card, so what is published matches.
+    this.drawDynamic(this.acc / TICK_MS);
     this.publish();
   }
 
@@ -920,8 +922,9 @@ export class PlayScene extends Phaser.Scene {
   private drawLeftoverHints(): void {
     const { layout, gs } = this;
     this.hintLabels = [];
-    if (gs.status !== 'playing') {
-      this.drawEscape('');
+    // #293: no pill before its card ("why it came back") has opened.
+    if (gs.status !== 'playing' || !showsLeftoverHints(getProgress().seenTips, this.tip?.id ?? null)) {
+      this.drawEscape(null);
       return;
     }
     const g = this.dynamic;
@@ -975,8 +978,8 @@ export class PlayScene extends Phaser.Scene {
    * #182: while a "!" shows, the subtitle line under the title says how to get out of the jam it warns about, and a
    * gold ring marks the bucket to launch first when one would not come back. The subtitle gets its text back after.
    */
-  private drawEscape(ids: string): void {
-    const e = this.gs.status === 'playing' ? this.currentEscape(ids) : null;
+  private drawEscape(ids: string | null): void {
+    const e = this.gs.status === 'playing' && ids !== null ? this.currentEscape(ids) : null;
     if (e) {
       if (!this.subtitleBefore) {
         const s = this.subtitle;

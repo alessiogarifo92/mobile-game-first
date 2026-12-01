@@ -118,6 +118,16 @@ export function tipOnReturn(hadHits: boolean, seen: readonly string[], shownThis
   return next && tipAllowed(next, shownThisLevel) ? next : null;
 }
 
+/**
+ * Whether the board may draw the "↩N" pills (#145) and the way out of a jam they warn about (#182). Never before the
+ * card that explains them (#293): a player who met the pills a level before "why it came back" read them as noise.
+ * They show once that card is seen, or while it is open, so the first pills appear behind the card that names them.
+ * Until then the level is played as before the pills existed: the slots card and the jam panel still teach the case.
+ */
+export function showsLeftoverHints(seen: readonly string[], openTip: CardTip | null): boolean {
+  return openTip === 'leftover' || seen.includes('leftover');
+}
+
 /** Tip to show when a tap on a waiting bucket is refused because it could not land a shot (#146). */
 export function tipOnBlockedTap(seen: readonly string[]): CardTip | null {
   return seen.includes('blocked') ? null : 'blocked';

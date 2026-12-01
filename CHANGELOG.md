@@ -2,6 +2,11 @@
 
 ## Non rilasciato
 
+### Il badge "↩N" arriva insieme alla sua scheda (#293)
+
+- Le pill "↩N" / "↩N!" sui secchielli (#145) e la riga "come uscire dall'ingorgo" (#182) non compaiono più prima della scheda "Perché è tornato" che le spiega: un livello che non apre quella scheda (il livello 2 di un giocatore nuovo, che ha la scheda degli slot) gioca senza pill, come prima che esistessero. Il livello che apre la scheda disegna le prime pill dietro di essa, e restano dopo "Ho capito". Nel playtest T26 tre agenti su tre leggevano il badge come rumore finché la scheda non arrivava, un livello dopo.
+- Regola pura `showsLeftoverHints` in `src/core/onboarding.ts`. Test unit (`tests/onboarding.test.ts`: casi della regola, una partita nuova giocata in ordine senza pill prima della scheda, che arriva entro il livello 3, e il caso T26 di un livello che apre un'altra scheda) ed e2e `e2e/badge-ritorno-293.spec.ts` a 360×640 e 412×915, IT ed EN; screenshot in `docs/test-evidence/293-badge-ritorno/`.
+
 ## 0.7.0 — universo 5 "Cosmo", 500 livelli (28 novembre 2026)
 
 **Cento livelli nuovi**: l'universo 5 "Cosmo" (401–500), con le coppie di meccaniche mai viste insieme (ghiaccio + pellicola, ghiaccio + galleria, pixel nascosti + pellicola, pixel nascosti + galleria) e un gran finale con tutte le coppie nello stesso quadro. Ora il gioco ha **500 livelli in 5 universi**, completo. Corretto un blocco sugli schermi piccoli (360×640): la scheda "Perché è tornato" e le altre schede di suggerimento ora si chiudono al primo tocco su "Ho capito" (#286).
