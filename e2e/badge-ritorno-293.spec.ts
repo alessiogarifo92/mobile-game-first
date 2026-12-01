@@ -48,7 +48,7 @@ for (const size of [{ width: 360, height: 640 }, { width: 412, height: 915 }]) {
         expect(open.tip).toBe('leftover');
         // Drawn behind the card while it is open: the card names what the player sees on the board.
         await waitSim(page, () => (window as unknown as { __mix: Sim }).__mix.leftoverHints.length > 0);
-        for (const l of (await sim(page)).leftoverHints) expect(l).toMatch(/^↩\d+!?$/);
+        for (const l of (await sim(page)).leftoverHints) expect(l).toMatch(/^\d+!?$/);
         await checkOnScreen(page, `leftover ${tag}`);
         await shot(page, '02-scheda-con-badge');
         await dismissTip(page);

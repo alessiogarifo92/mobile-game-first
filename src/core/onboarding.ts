@@ -119,7 +119,7 @@ export function tipOnReturn(hadHits: boolean, seen: readonly string[], shownThis
 }
 
 /**
- * Whether the board may draw the "↩N" pills (#145) and the way out of a jam they warn about (#182). Never before the
+ * Whether the board may draw the leftover drops (#145, pills "↩N" until #293) and the way out of a jam they warn about (#182). Never before the
  * card that explains them (#293): a player who met the pills a level before "why it came back" read them as noise.
  * They show once that card is seen, or while it is open, so the first pills appear behind the card that names them.
  * Until then the level is played as before the pills existed: the slots card and the jam panel still teach the case.

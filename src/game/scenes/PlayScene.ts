@@ -11,7 +11,8 @@ import { blockExample, blockerAlpha, blockerSignature, refuseSlotLaunch, unlockC
 import type { Primary } from '../../core/colors';
 import { missingDots } from '../../core/brownPixel';
 import { comfortOffered } from '../../core/difficultyMark';
-import { escapeKey, forecastLeftover, freeSlots, jamEscape, leftoverHint, type JamEscape, type LeftoverForecast } from '../../core/leftover';
+import { escapeKey, forecastLeftover, freeSlots, jamEscape, leftoverHint, urgentMark, type JamEscape, type LeftoverForecast, type UrgentMark } from '../../core/leftover';
+import { pulseAlpha } from '../../core/marks';
 import { PANEL_ARM_MS, PANEL_FADE_MS, jamHintKey } from '../../core/panelInput';
 import { newlyCompletedUniverse } from '../../core/universeMenu';
 import { universeLevels, universeOf } from '../../core/universes';
@@ -40,10 +41,12 @@ import { PAINT, SYMBOL, THEME, css } from '../theme';
 import { drawChangeIcon } from '../changeIcon';
 import { drawSkin } from '../skins';
 import { drawTipArt, hasSharedArt } from '../tipArt';
-import { brownPixel, button, drawFilm, drawIce, drawTunnel, drawStone, iceCounter, keyIcon, label, lockIcon, onTap, progressBar, screenBackground } from '../ui';
+import { brownPixel, button, drawDashedDrop, drawDrop, dropText, drawFilm, drawIce, drawTunnel, drawStone, iceCounter, keyIcon, label, lockIcon, onTap, progressBar, screenBackground } from '../ui';
 
 const TICK_MS = 85;
 const BELT_JAR = 54;
+/** Height of the leftover drop on a bucket (#293): ~24 px on a 360 px phone, with room for a two-digit number. */
+const DROP_H = 50;
 /** How long a refused tap shakes its column and highlights the belt indicator. */
 const REFUSE_MS = 450;
 /** How long the pixels that block a refused waiting bucket stay circled (#146). */
@@ -75,6 +78,8 @@ export class PlayScene extends Phaser.Scene {
   private forecasts = new Map<string, LeftoverForecast>();
   /** Labels drawn on the buckets this frame (debug hook for e2e). */
   private hintLabels: string[] = [];
+  /** The jam sign drawn this frame (#293), published for tests. */
+  private urgent: UrgentMark | null = null;
   /** The way out of the jam a "!" warns about (#182), cached per belt tick; and what the subtitle showed before it. */
   private escape: { key: string; e: JamEscape | null } | null = null;
   private subtitleBefore: { text: string; size: number; color: string } | null = null;
@@ -915,14 +920,17 @@ export class PlayScene extends Phaser.Scene {
   }
 
   /**
-   * Leftover preview (#145): a pill "↩N" on every bucket that could be launched (top of a column, or waiting in a slot)
-   * and would come back with N shots. Red, with a "!", when that return takes the last free slot or has none left.
-   * The forecast ignores the buckets already on the belt, so it is exact on a quiet belt and an estimate otherwise.
+   * Leftover preview (#145, drawn as a sign since #293): a paint drop with the number N on every bucket that could be
+   * launched (top of a column, or waiting in a slot) and would come back with N shots; no drop, it empties. When that
+   * return would take the last free waiting slot, a dashed drop pulses in that slot (the old "!"); when no slot would be
+   * left at all, the whole waiting row pulses. The forecast ignores the buckets already on the belt, so it is exact on
+   * a quiet belt and an estimate otherwise.
    */
   private drawLeftoverHints(): void {
     const { layout, gs } = this;
     this.hintLabels = [];
-    // #293: no pill before its card ("why it came back") has opened.
+    this.urgent = null;
+    // #293: no drop before its card ("why it came back") has opened.
     if (gs.status !== 'playing' || !showsLeftoverHints(getProgress().seenTips, this.tip?.id ?? null)) {
       this.drawEscape(null);
       return;
@@ -938,6 +946,7 @@ export class PlayScene extends Phaser.Scene {
       if (s && r) buckets.push({ s, x: r.x + r.w / 2, y: r.y + r.h / 2, size: r.w - 8, slot: true });
     });
     const free = freeSlots(gs);
+    const shown: LeftoverForecast[] = [];
     for (const b of buckets) {
       const key = `${gs.tick}:${free}:${b.s.id}`;
       let f = this.forecasts.get(key);
@@ -948,21 +957,36 @@ export class PlayScene extends Phaser.Scene {
       }
       const hint = leftoverHint(f);
       if (!hint) continue;
-      const risky = hint.risky;
+      shown.push(f);
       this.hintLabels.push(hint.label);
-      // Columns: pill on the top-right corner. Slots: centred under the bucket, so "WAITING" above stays readable.
-      const h = b.slot ? 30 : 36;
-      const cx = b.slot ? b.x : b.x + b.size / 2 - 6;
-      const cy = b.slot ? b.y + b.size / 2 + h / 2 - 2 : b.y - b.size / 2 - 4;
-      const w = risky ? 76 : 64;
-      // Risky: ink pill with a white rim, so it stands out even on top of a red bucket.
-      g.fillStyle(risky ? THEME.ink : THEME.gold, 1);
-      g.fillRoundedRect(cx - w / 2, cy - h / 2, w, h, h / 2);
-      g.lineStyle(3, risky ? 0xffffff : THEME.ink, 1);
-      g.strokeRoundedRect(cx - w / 2, cy - h / 2, w, h, h / 2);
-      this.text(cx, cy, hint.label, THEME.type.xs, risky ? '#FFFFFF' : THEME.inkCss);
+      // Columns: on the top-right corner, above the lid. Slots: on the bottom-right corner, clear of the ammo number.
+      const h = DROP_H;
+      const cx = b.x + b.size / 2 - 6;
+      const cy = b.slot ? b.y + b.size / 2 - h / 2 + 10 : b.y - b.size / 2 + 2;
+      const fill = PAINT[b.s.color]!;
+      drawDrop(g, cx, cy, h, fill, THEME.ink, 3);
+      const txt = dropText(fill, cy, h);
+      this.text(cx, txt.y, String(hint.leftover), THEME.type.xs, txt.color);
     }
+    this.urgent = urgentMark(gs, shown);
+    this.drawUrgent(this.urgent);
     this.drawEscape(buckets.map((b) => b.s.id).join(','));
+  }
+
+  /** The pulsing sign of a jam about to happen (#293): a dashed red drop in the last free slot, or the whole row. */
+  private drawUrgent(mark: UrgentMark | null): void {
+    if (!mark) return;
+    const g = this.dynamic;
+    const alpha = pulseAlpha(this.time.now, this.reducedMotion);
+    const rects = mark.kind === 'slot' ? [this.layout.slots[mark.index]!] : this.layout.slots;
+    for (const r of rects) {
+      g.lineStyle(5, THEME.alert, alpha);
+      g.strokeRoundedRect(r.x - 2, r.y - 2, r.w + 4, r.h + 4, THEME.radius.jar + 2);
+    }
+    if (mark.kind === 'slot') {
+      const r = rects[0]!;
+      drawDashedDrop(g, r.x + r.w / 2, r.y + r.h / 2, r.h * 0.62, THEME.alert, alpha, 4);
+    }
   }
 
   /** The way out the core suggests while a "!" shows, or null (the guide of level 1 keeps the subtitle line). */
@@ -1501,8 +1525,12 @@ export class PlayScene extends Phaser.Scene {
       slots: this.layout.slots,
       // Waiting slots holding a bucket: playtest telemetry records the highest occupancy (#68).
       slotsUsed: gs.slots.filter(Boolean).length,
+      // Which waiting slots hold a bucket, in order (#293: the pulsing slot is always an empty one).
+      slotFilled: gs.slots.map(Boolean),
       // Leftover pills currently drawn on the buckets (#145).
       leftoverHints: [...this.hintLabels],
+      // The pulsing jam sign (#293): the last free slot, or the whole row.
+      urgent: this.urgent,
       // The way out shown under the title while a "!" shows (#182), or null.
       escape: this.escape?.e && this.subtitleBefore ? { ...this.escape.e, key: escapeKey(this.escape.e) } : null,
       // Solved on demand (only the guide and tests read it), not at every level start.

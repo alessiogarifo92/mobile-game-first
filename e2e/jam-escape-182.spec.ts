@@ -43,6 +43,8 @@ for (const size of [{ width: 360, height: 640 }, { width: 412, height: 915 }]) {
       await page.waitForFunction(() => (window as unknown as { __mix: { escape: unknown } }).__mix.escape !== null, null, { timeout: 60_000 });
       const e = (await escape(page))!;
       expect((await mix<string[]>(page, 'leftoverHints')).some((h) => h.endsWith('!'))).toBe(true);
+      // #293: the "!" is drawn as the last free slot pulsing (or the whole row when none is left).
+      expect(await mix<{ kind: string } | null>(page, 'urgent')).not.toBeNull();
       expect(await mix<string>(page, 'subtitle')).toBe(translate(language, e.key));
       // Here the waiting bucket would come back, a column one would not: the line and the ring point to that column.
       expect(e).toMatchObject({ kind: 'empty', from: 'column', key: 'escape.column' });

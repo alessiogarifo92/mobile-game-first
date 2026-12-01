@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BLUE, RED, YELLOW, level } from './helpers';
-import { escapeKey, forecastLeftover, jamEscape, leftoverHint, levelCases } from '../src/core/leftover';
+import { escapeKey, forecastLeftover, jamEscape, leftoverHint, levelCases, urgentMark } from '../src/core/leftover';
 import { createGame, launchFromColumn, step, type GameState } from '../src/core/sim';
 import type { Primary } from '../src/core/colors';
 import levels83 from '../src/levels/levels.json';
@@ -107,16 +107,16 @@ describe('leftoverHint', () => {
   it('shows nothing when no paint comes back', () => {
     expect(leftoverHint(base)).toBeNull();
   });
-  it('is a calm pill when slots are free', () => {
-    expect(leftoverHint({ ...base, leftover: 5, returns: true })).toEqual({ leftover: 5, risky: false, label: '↩5' });
+  it('is a calm drop when slots are free', () => {
+    expect(leftoverHint({ ...base, leftover: 5, returns: true })).toEqual({ leftover: 5, risky: false, label: '5' });
   });
   it('turns into a warning when it takes the last slot or jams', () => {
-    expect(leftoverHint({ ...base, leftover: 2, returns: true, fillsLastSlot: true })).toEqual({ leftover: 2, risky: true, label: '↩2!' });
+    expect(leftoverHint({ ...base, leftover: 2, returns: true, fillsLastSlot: true })).toEqual({ leftover: 2, risky: true, label: '2!' });
     expect(leftoverHint({ ...base, leftover: 2, returns: true, jams: true })?.risky).toBe(true);
   });
 });
 
-describe('"↩10" on a bucket never launched, level 83 (#176, P4)', () => {
+describe('the drop "10" on a bucket never launched, level 83 (#176, P4)', () => {
   it('is the forecast of #145, not a display bug: the blue 12 has only 2 pixels in reach at the start', () => {
     const def = (levels83 as LevelDef[]).find((d) => d.id === 83)!;
     const g = createGame(parseLevel(def));
@@ -126,7 +126,7 @@ describe('"↩10" on a bucket never launched, level 83 (#176, P4)', () => {
     expect(bucket.ammo).toBe(12);
     const f = forecastLeftover(g, BLUE, bucket.ammo);
     expect(f).toMatchObject({ hits: 2, leftover: 10, returns: true });
-    expect(leftoverHint(f)?.label).toBe('↩10');
+    expect(leftoverHint(f)?.label).toBe('10');
   });
 });
 
@@ -158,6 +158,14 @@ describe('jamEscape (#182)', () => {
     expect(jamEscape(g)).toEqual({ kind: 'extraSlot' });
     g.extraSlotUsed = true;
     expect(jamEscape(g)).toEqual({ kind: 'order' });
+  });
+
+  it('names the drop, never the old "↩" sign (#293)', () => {
+    for (const lang of ['it', 'en'] as const) {
+      for (const key of ['escape.slot', 'escape.column', 'tip.leftover.body'] as const) expect(translate(lang, key)).not.toContain('↩');
+    }
+    expect(translate('it', 'escape.column')).toContain('goccia');
+    expect(translate('en', 'escape.column')).toContain('drop');
   });
 
   it('maps each way out to its line, in both languages', () => {
@@ -203,5 +211,49 @@ describe('levelCases (#225)', () => {
     const f = forecastLeftover(g, BLUE, 1);
     expect(f.hits).toBe(0);
     expect(f.returns).toBe(true);
+  });
+});
+
+describe('urgentMark (#293): the pulsing sign that replaces "!"', () => {
+  const slot = (id: number, color: Primary, ammo: number) => ({ id, color, ammo, pos: 0, traveled: 0 });
+  const f = (extra: Partial<ReturnType<typeof forecastLeftover>>) => ({ hits: 1, leftover: 1, returns: true, fillsLastSlot: false, jams: false, ...extra });
+
+  it('points at the one free slot when a return would take it', () => {
+    const g = createGame(level(['RRB'], [[[RED, 2]], [[BLUE, 1]]], { slots: 3 }));
+    g.slots[0] = slot(90, YELLOW, 2);
+    g.slots[2] = slot(91, YELLOW, 1);
+    expect(urgentMark(g, [f({ fillsLastSlot: true })])).toEqual({ kind: 'slot', index: 1 });
+  });
+
+  it('matches the real forecast: the last free slot of level-like state is the one the return goes to', () => {
+    const g = rig(createGame(level(['RRB'], [[[RED, 2]], [[BLUE, 1]]], { slots: 2 })), 5);
+    g.slots[0] = slot(90, YELLOW, 2);
+    const forecast = forecastLeftover(g, RED, 5);
+    expect(forecast.fillsLastSlot).toBe(true);
+    expect(urgentMark(g, [forecast])).toEqual({ kind: 'slot', index: 1 });
+  });
+
+  it('makes the whole row pulse when no slot is left', () => {
+    const g = createGame(level(['RRB'], [[[RED, 2]], [[BLUE, 1]]], { slots: 2 }));
+    g.slots[0] = slot(90, YELLOW, 2);
+    g.slots[1] = slot(91, YELLOW, 1);
+    expect(urgentMark(g, [f({ jams: true })])).toEqual({ kind: 'full' });
+  });
+
+  it('shows nothing when no drop is risky, with no drops at all, or once the game is over', () => {
+    const g = createGame(level(['RRB'], [[[RED, 2]], [[BLUE, 1]]], { slots: 2 }));
+    expect(urgentMark(g, [])).toBeNull();
+    expect(urgentMark(g, [f({})])).toBeNull();
+    g.slots[0] = slot(90, YELLOW, 2);
+    g.status = 'won';
+    expect(urgentMark(g, [f({ fillsLastSlot: true })])).toBeNull();
+  });
+
+  it('ignores a stale flag that no longer matches the slots (two free, or none free with no jam)', () => {
+    const g = createGame(level(['RRB'], [[[RED, 2]], [[BLUE, 1]]], { slots: 2 }));
+    expect(urgentMark(g, [f({ fillsLastSlot: true })])).toBeNull();
+    g.slots[0] = slot(90, YELLOW, 2);
+    g.slots[1] = slot(91, YELLOW, 1);
+    expect(urgentMark(g, [f({ fillsLastSlot: true })])).toBeNull();
   });
 });

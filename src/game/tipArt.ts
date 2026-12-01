@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { BLUE, RED, YELLOW } from '../core/colors';
 import type { CardTip } from '../core/onboarding';
 import { PAINT, THEME, css } from './theme';
-import { drawFilm, drawIce, drawStone, drawTunnel, iceCounter, label } from './ui';
+import { drawDashedDrop, drawDrop, drawFilm, drawIce, drawStone, drawTunnel, dropText, iceCounter, label } from './ui';
 
 /** Tips whose illustration is shared by the in-game card and How to play (#183): the rules How to play has no base page for. */
 export type SharedTipArt = 'ice' | 'film' | 'tunnel' | 'belt' | 'hidden' | 'queue' | 'leftover' | 'stone' | 'iceFilm' | 'iceTunnel' | 'hiddenFilm' | 'hiddenTunnel' | 'allPairs';
@@ -216,7 +216,7 @@ export function drawTipArt(
     jarAt(cx + 150, y0 + 190, THEME.hidden, 0.35);
     add(label(scene, cx + 120, y0 + 236, '2', THEME.type.sm, THEME.subCss));
   } else {
-    // A bucket of 4 finds only 3 pixels of its colour in reach: 1 shot of paint comes back ("↩1").
+    // A bucket of 4 finds only 3 pixels of its colour in reach: 1 shot of paint comes back, the drop with "1" (#293).
     const y = y0 + 190;
     const bucket = (bx: number, n: string) => {
       g.fillStyle(PAINT[RED]!, 1);
@@ -225,22 +225,21 @@ export function drawTipArt(
       g.strokeRoundedRect(bx - 30, y - 30, 60, 60, THEME.radius.jar);
       add(label(scene, bx, y, n, THEME.type.md, '#ffffff'));
     };
-    // Then the same pill as a warning (#176): "!" when that paint would take the last free slot.
-    const pill = (px: number, text: string, risky: boolean) => {
-      const pw = risky ? 76 : 64;
-      g.fillStyle(risky ? THEME.ink : THEME.gold, 1);
-      g.fillRoundedRect(px - pw / 2, y - 66, pw, 32, 16);
-      g.lineStyle(3, risky ? THEME.white : THEME.ink, 1);
-      g.strokeRoundedRect(px - pw / 2, y - 66, pw, 32, 16);
-      add(label(scene, px, y - 50, text, THEME.type.xs, risky ? '#FFFFFF' : THEME.inkCss));
+    const drop = (dx: number, n: string) => {
+      drawDrop(g, dx, y - 52, 44, PAINT[RED]!, THEME.ink, 3);
+      const tx = dropText(PAINT[RED]!, y - 52, 44);
+      add(label(scene, dx, tx.y, n, THEME.type.xs, tx.color));
     };
     bucket(cx - 240, '4');
     add(label(scene, cx - 180, y, '→', THEME.type.md));
     [0, 1, 2].forEach((k) => sq(cx - 122 + k * 54, y, PAINT[RED]!));
     add(label(scene, cx - 6, y, '→', THEME.type.md));
     bucket(cx + 64, '1');
-    pill(cx + 64, '↩1', false);
-    bucket(cx + 200, '1');
-    pill(cx + 200, '↩1!', true);
+    drop(cx + 94, '1');
+    // Then the warning (#176, a sign since #293): the last free waiting slot, with the dashed drop that will take it.
+    const sx = cx + 200;
+    g.lineStyle(5, THEME.alert, 1);
+    g.strokeRoundedRect(sx - 36, y - 36, 72, 72, THEME.radius.jar);
+    drawDashedDrop(g, sx, y, 46, THEME.alert, 1, 4);
   }
 }

@@ -75,7 +75,7 @@ test('a jam pauses the belt and +1 slot resumes play', async ({ page }) => {
   expect((await mix<Rect[]>(page, 'slots')).length).toBe(slotsBefore + 1);
 });
 
-test('buckets that would return paint show a "↩N" pill (#145)', async ({ page }) => {
+test('buckets that would return paint show a drop with the number (#145, #293)', async ({ page }) => {
   await page.addInitScript((p) => localStorage.setItem('mix-and-splash/progress/v1', p), SEEN_ALL);
   await page.goto('/');
   await waitScene(page, 'menu');
@@ -89,7 +89,7 @@ test('buckets that would return paint show a "↩N" pill (#145)', async ({ page 
   await page.waitForFunction(() => (window as unknown as { __mix: { leftoverHints: string[] } }).__mix.leftoverHints.length > 0);
   const labels = await hints();
   expect(labels.length).toBeGreaterThan(0);
-  for (const l of labels) expect(l).toMatch(/^↩\d+!?$/);
+  for (const l of labels) expect(l).toMatch(/^\d+!?$/); // the number in the drop, "!" when risky (#293)
   if (shots) await page.screenshot({ path: `${shots}/08-avanzi.png` });
 });
 
