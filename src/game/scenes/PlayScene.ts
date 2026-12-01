@@ -11,7 +11,8 @@ import { blockExample, blockerAlpha, blockerSignature, refuseSlotLaunch, unlockC
 import type { Primary } from '../../core/colors';
 import { missingDots } from '../../core/brownPixel';
 import { comfortOffered } from '../../core/difficultyMark';
-import { escapeKey, forecastLeftover, freeSlots, jamEscape, leftoverHint, type JamEscape, type LeftoverForecast } from '../../core/leftover';
+import { escapeKey, forecastLeftover, freeSlots, jamEscape, leftoverHint, urgentMark, type JamEscape, type LeftoverForecast, type UrgentMark } from '../../core/leftover';
+import { beltLoadMarks, keyThreads, marchOffset, pulseAlpha, queueTabs, threadPath } from '../../core/marks';
 import { PANEL_ARM_MS, PANEL_FADE_MS, jamHintKey } from '../../core/panelInput';
 import { newlyCompletedUniverse } from '../../core/universeMenu';
 import { universeLevels, universeOf } from '../../core/universes';
@@ -40,19 +41,21 @@ import { PAINT, SYMBOL, THEME, css } from '../theme';
 import { drawChangeIcon } from '../changeIcon';
 import { drawSkin } from '../skins';
 import { drawTipArt, hasSharedArt } from '../tipArt';
-import { brownPixel, button, drawFilm, drawIce, drawTunnel, drawStone, iceCounter, keyIcon, label, lockIcon, onTap, progressBar, screenBackground } from '../ui';
+import { LEGEND_ICON, drawLegendIcon } from '../legendArt';
+import { legendKeys, legendRows, type LegendId } from '../../core/legend';
+import { brownPixel, button, drawDashed, drawDashedDrop, drawDrop, dropText, drawFilm, drawIce, drawTunnel, drawStone, iceCounter, keyIcon, label, lockIcon, onTap, progressBar, screenBackground } from '../ui';
 
 const TICK_MS = 85;
 const BELT_JAR = 54;
+/** Height of the leftover drop on a bucket (#293): ~24 px on a 360 px phone, with room for a two-digit number. */
+const DROP_H = 50;
+/** The legend button in the header, between ◀ and the title (#293, #288). */
+const LEGEND_BUTTON = { x: 168, y: 64 };
 /** How long a refused tap shakes its column and highlights the belt indicator. */
 const REFUSE_MS = 450;
 /** How long the pixels that block a refused waiting bucket stay circled (#146). */
 /** The blocked-lane tip waits this long after a refusal, so the circles and their colour dots are seen first (#176). */
 const BLOCKERS_TIP_MS = 1800;
-/** Belt-load pips: one per bucket the belt holds, drawn only while they fit beside the "waiting" label. */
-const PIP = 16;
-const PIP_GAP = 6;
-const MAX_PIPS = 6;
 /** Covered bucket reaching the front of its column: it turns over (squash, swap face, unsquash) in this time. */
 const REVEAL_MS = 420;
 /** Height the jam panel gains for its line of comfort on a hard level (#73): two lines of the small type. */
@@ -75,6 +78,12 @@ export class PlayScene extends Phaser.Scene {
   private forecasts = new Map<string, LeftoverForecast>();
   /** Labels drawn on the buckets this frame (debug hook for e2e). */
   private hintLabels: string[] = [];
+  /** The jam sign drawn this frame (#293), published for tests. */
+  private urgent: UrgentMark | null = null;
+  /** Key-to-padlock threads drawn this frame (#288). */
+  private threads = 0;
+  /** The legend sheet while open (#293, #288): it pauses the game like a tip card. */
+  private legend: { card: Phaser.GameObjects.Container; rows: LegendId[]; others: LegendId[]; close: { x: number; y: number } } | null = null;
   /** The way out of the jam a "!" warns about (#182), cached per belt tick; and what the subtitle showed before it. */
   private escape: { key: string; e: JamEscape | null } | null = null;
   private subtitleBefore: { text: string; size: number; color: string } | null = null;
@@ -124,7 +133,8 @@ export class PlayScene extends Phaser.Scene {
   private winText = '';
   private winHint = '';
   private rewardButton: Phaser.GameObjects.Container | null = null;
-  private beltText!: Phaser.GameObjects.Text;
+  /** Where the belt-load picture was drawn (#288), published so tests can check it stays clear of "waiting". */
+  private beltMarks: { x: number; y: number; w: number; h: number } | null = null;
   /** Last launch refused because the belt was full: the tapped column or slot shakes for a moment. */
   private refused: { column: number; slot: number; at: number; belt: boolean } | null = null;
   private refusals = 0;
@@ -181,6 +191,7 @@ export class PlayScene extends Phaser.Scene {
     this.subtitleBefore = null;
     this.guideLayer = null;
     this.tip = null;
+    this.legend = null;
     this.banner = null;
     this.tipOkY = 0;
     this.tipBox = { y: 0, h: 0 };
@@ -232,6 +243,8 @@ export class PlayScene extends Phaser.Scene {
       sfx.enabled = on;
       (soundBtn.list[1] as Phaser.GameObjects.Text).setAlpha(on ? 1 : 0.3);
     }, { fill: THEME.belt, color: THEME.inkCss, name: 'sound' });
+    // The legend (#293, #288): every sign of the board in one sheet, opened any time from the header.
+    button(this, LEGEND_BUTTON.x, LEGEND_BUTTON.y, 84, 64, 'i', () => this.openLegend(), { fill: THEME.belt, color: THEME.inkCss, name: 'legend' });
 
     // Static board: belt ring and canvas paper.
     const board = this.add.graphics();
@@ -248,8 +261,8 @@ export class PlayScene extends Phaser.Scene {
     board.fillRoundedRect(layout.canvas.x - 8, layout.canvas.y - 8, layout.canvas.w + 16, layout.canvas.h + 16, THEME.radius.cell * 2);
 
     label(this, VIEW.width / 2, layout.slots[0]!.y - 20, t('level.waiting'), THEME.type.xs, THEME.subCss);
-    // Belt load on the same row, at the left, under the belt entry: the number, plus pips drawn with the buckets.
-    this.beltText = label(this, THEME.space.md, layout.slots[0]!.y - 20, '', THEME.type.xs, THEME.subCss).setOrigin(0, 0.5);
+    // Belt load on the same row, at the left, under the belt entry: a strip of belt and one bucket outline per place
+    // (#288, instead of "BELT 0/2"), drawn with the buckets.
     const columnFrames = this.add.graphics();
     columnFrames.fillStyle(THEME.belt, 0.35);
     for (const c of layout.columns) columnFrames.fillRoundedRect(c.x, c.y - 6, c.w, 3 * layout.columnStep + 20, THEME.radius.jar);
@@ -357,7 +370,7 @@ export class PlayScene extends Phaser.Scene {
 
   private tap(x: number, y: number): void {
     sfx.unlock();
-    if (this.overlay || this.tip || this.gs.status !== 'playing') return;
+    if (this.overlay || this.tip || this.legend || this.gs.status !== 'playing') return;
     // Any tap moves on from the last refusal: its circles have had their say (#176).
     if (this.blockers) {
       this.blockers = null;
@@ -474,8 +487,81 @@ export class PlayScene extends Phaser.Scene {
     this.publish();
   }
 
+  /**
+   * The legend sheet (#293, #288; sheet C of the symbols canvas): the signs this level uses as full rows (icon, name,
+   * one line), then every other sign as a small icon with its name. The game waits while it is open; ✕ closes it.
+   */
+  private openLegend(): void {
+    if (this.legend || this.tip || this.overlay || this.gs.status !== 'playing') return;
+    const all = legendRows(this.level);
+    const rows = all.filter((r) => r.here).map((r) => r.id);
+    const others = all.filter((r) => !r.here).map((r) => r.id);
+    const w = VIEW.width - 2 * THEME.space.lg;
+    const x0 = THEME.space.lg;
+    const pad = THEME.space.md;
+    const shade = screenBackground(this, THEME.ink, 0.45).setInteractive();
+    const bg = this.add.graphics();
+    const g = this.add.graphics();
+    const inner = this.add.container(0, 0, [bg, g]);
+    const card = this.add.container(0, 0, [shade, inner]).setDepth(12);
+    inner.add(label(this, x0 + pad, 56, t('legend.title'), THEME.type.md).setOrigin(0, 0.5));
+    let y = 112;
+    inner.add(label(this, x0 + pad, y, t('legend.here'), THEME.type.xs, THEME.subCss).setOrigin(0, 0.5));
+    y += 28;
+    const iconX = x0 + pad + LEGEND_ICON / 2;
+    const textX = iconX + LEGEND_ICON / 2 + THEME.space.sm;
+    for (const id of rows) {
+      const keys = legendKeys(id);
+      const title = label(this, textX, y, t(keys.title), THEME.type.sm).setOrigin(0, 0).setAlign('left');
+      const body = label(this, textX, y + title.height + 2, t(keys.body), THEME.type.xs, THEME.subCss, false).setOrigin(0, 0).setAlign('left')
+        .setWordWrapWidth(x0 + w - pad - textX);
+      const h = Math.max(LEGEND_ICON + 8, title.height + 2 + body.height + 12);
+      drawLegendIcon(this, g, (o) => inner.add(o), id, iconX, y + Math.min(h, LEGEND_ICON + 8) / 2);
+      inner.add([title, body]);
+      y += h;
+    }
+    if (others.length > 0) {
+      g.lineStyle(2, THEME.beltDark, 1);
+      g.lineBetween(x0 + pad, y + 8, x0 + w - pad, y + 8);
+      y += 24;
+      const cols = 3;
+      const cellW = (w - 2 * pad) / cols;
+      for (let i = 0; i < others.length; i += cols) {
+        let rowH = 0;
+        others.slice(i, i + cols).forEach((id, k) => {
+          const cx = x0 + pad + cellW * (k + 0.5);
+          drawLegendIcon(this, g, (o) => inner.add(o), id, cx, y + LEGEND_ICON / 2);
+          const name = label(this, cx, y + LEGEND_ICON + 6, t(legendKeys(id).title), THEME.type.xs, THEME.subCss, false).setOrigin(0.5, 0)
+            .setWordWrapWidth(cellW - 8);
+          inner.add(name);
+          rowH = Math.max(rowH, LEGEND_ICON + 6 + name.height + 16);
+        });
+        y += rowH;
+      }
+    }
+    const h = y + pad;
+    bg.fillStyle(THEME.bg, 1);
+    bg.fillRoundedRect(x0, 0, w, h, THEME.radius.panel);
+    // On a short screen the sheet shrinks to fit, centred; the ✕ keeps a full-size touch target.
+    const room = this.scale.height - 2 * THEME.space.sm;
+    const scale = Math.min(1, room / h);
+    const top = Math.max(THEME.space.sm, (this.scale.height - h * scale) / 2);
+    const closeLocal = { x: x0 + w - pad - 30, y: 56 };
+    const close = () => {
+      card.destroy();
+      this.legend = null;
+      this.publish();
+    };
+    inner.add(button(this, closeLocal.x, closeLocal.y, 72, 64, '✕', close, { fill: THEME.belt, color: THEME.inkCss, name: 'legend-close', minTouch: tipMinTouch(scale) }));
+    inner.setScale(scale);
+    inner.x = (VIEW.width / 2) * (1 - scale);
+    inner.y = top;
+    this.legend = { card, rows, others, close: { x: inner.x + closeLocal.x * scale, y: top + closeLocal.y * scale } };
+    this.publish();
+  }
+
   private showTip(id: CardTip): void {
-    if (this.tip || tipSeen(id) || this.gs.status !== 'playing') return;
+    if (this.legend || this.tip || tipSeen(id) || this.gs.status !== 'playing') return;
     // The card is drawn in its own coordinates (top = 0), sized to its content, then docked just below the belt so the
     // belt and the slots it talks about stay in view (#177).
     const w = 600;
@@ -639,7 +725,7 @@ export class PlayScene extends Phaser.Scene {
   }
 
   update(_time: number, delta: number): void {
-    if (this.gs.status === 'playing' && !this.tip) {
+    if (this.gs.status === 'playing' && !this.tip && !this.legend) {
       this.acc += Math.min(delta, 250);
       while (this.acc >= TICK_MS && this.gs.status === 'playing') {
         this.acc -= TICK_MS;
@@ -890,6 +976,7 @@ export class PlayScene extends Phaser.Scene {
     const flashing = since < REFUSE_MS;
     // Decaying side-to-side shake of whatever was tapped.
     const shake = flashing ? Math.sin(since / 25) * 8 * (1 - since / REFUSE_MS) : 0;
+    this.drawKeyThreads();
     this.drawBeltLoad(flashing && !!this.refused?.belt);
     this.drawBlockers();
     gs.slots.forEach((s, i) => {
@@ -904,8 +991,14 @@ export class PlayScene extends Phaser.Scene {
         const face = this.columnFace(s, k);
         this.jar(r.x + r.w / 2 + dx, r.y + layout.jar / 2 + 6 + k * layout.columnStep, k === 0 ? layout.jar : layout.jar - 14, s, k === 0 ? 1 : 0.55, face.covered, face.squash);
       });
-      if (queue.length > COLUMN_SHOWN) {
-        this.text(r.x + r.w / 2, r.y + COLUMN_SHOWN * layout.columnStep + 36, `+${queue.length - COLUMN_SHOWN}`, THEME.type.sm, THEME.subCss);
+      // One tab per bucket hidden behind the three shown (#288, instead of "+N"): counted, not read.
+      const top = r.y + COLUMN_SHOWN * layout.columnStep - 2;
+      for (const tab of queueTabs(queue.length - COLUMN_SHOWN)) {
+        const g = this.dynamic;
+        g.fillStyle(THEME.beltDark, 1);
+        g.fillRoundedRect(r.x + r.w / 2 + tab.x + dx, top + tab.y, tab.w, tab.h, tab.h / 2);
+        g.lineStyle(2, THEME.subColor, 1);
+        g.strokeRoundedRect(r.x + r.w / 2 + tab.x + dx, top + tab.y, tab.w, tab.h, tab.h / 2);
       }
     });
 
@@ -915,14 +1008,17 @@ export class PlayScene extends Phaser.Scene {
   }
 
   /**
-   * Leftover preview (#145): a pill "↩N" on every bucket that could be launched (top of a column, or waiting in a slot)
-   * and would come back with N shots. Red, with a "!", when that return takes the last free slot or has none left.
-   * The forecast ignores the buckets already on the belt, so it is exact on a quiet belt and an estimate otherwise.
+   * Leftover preview (#145, drawn as a sign since #293): a paint drop with the number N on every bucket that could be
+   * launched (top of a column, or waiting in a slot) and would come back with N shots; no drop, it empties. When that
+   * return would take the last free waiting slot, a dashed drop pulses in that slot (the old "!"); when no slot would be
+   * left at all, the whole waiting row pulses. The forecast ignores the buckets already on the belt, so it is exact on
+   * a quiet belt and an estimate otherwise.
    */
   private drawLeftoverHints(): void {
     const { layout, gs } = this;
     this.hintLabels = [];
-    // #293: no pill before its card ("why it came back") has opened.
+    this.urgent = null;
+    // #293: no drop before its card ("why it came back") has opened.
     if (gs.status !== 'playing' || !showsLeftoverHints(getProgress().seenTips, this.tip?.id ?? null)) {
       this.drawEscape(null);
       return;
@@ -938,6 +1034,7 @@ export class PlayScene extends Phaser.Scene {
       if (s && r) buckets.push({ s, x: r.x + r.w / 2, y: r.y + r.h / 2, size: r.w - 8, slot: true });
     });
     const free = freeSlots(gs);
+    const shown: LeftoverForecast[] = [];
     for (const b of buckets) {
       const key = `${gs.tick}:${free}:${b.s.id}`;
       let f = this.forecasts.get(key);
@@ -948,21 +1045,36 @@ export class PlayScene extends Phaser.Scene {
       }
       const hint = leftoverHint(f);
       if (!hint) continue;
-      const risky = hint.risky;
+      shown.push(f);
       this.hintLabels.push(hint.label);
-      // Columns: pill on the top-right corner. Slots: centred under the bucket, so "WAITING" above stays readable.
-      const h = b.slot ? 30 : 36;
-      const cx = b.slot ? b.x : b.x + b.size / 2 - 6;
-      const cy = b.slot ? b.y + b.size / 2 + h / 2 - 2 : b.y - b.size / 2 - 4;
-      const w = risky ? 76 : 64;
-      // Risky: ink pill with a white rim, so it stands out even on top of a red bucket.
-      g.fillStyle(risky ? THEME.ink : THEME.gold, 1);
-      g.fillRoundedRect(cx - w / 2, cy - h / 2, w, h, h / 2);
-      g.lineStyle(3, risky ? 0xffffff : THEME.ink, 1);
-      g.strokeRoundedRect(cx - w / 2, cy - h / 2, w, h, h / 2);
-      this.text(cx, cy, hint.label, THEME.type.xs, risky ? '#FFFFFF' : THEME.inkCss);
+      // Columns: on the top-right corner, above the lid. Slots: on the bottom-right corner, clear of the ammo number.
+      const h = DROP_H;
+      const cx = b.x + b.size / 2 - 6;
+      const cy = b.slot ? b.y + b.size / 2 - h / 2 + 10 : b.y - b.size / 2 + 2;
+      const fill = PAINT[b.s.color]!;
+      drawDrop(g, cx, cy, h, fill, THEME.ink, 3);
+      const txt = dropText(fill, cy, h);
+      this.text(cx, txt.y, String(hint.leftover), THEME.type.xs, txt.color);
     }
+    this.urgent = urgentMark(gs, shown);
+    this.drawUrgent(this.urgent);
     this.drawEscape(buckets.map((b) => b.s.id).join(','));
+  }
+
+  /** The pulsing sign of a jam about to happen (#293): a dashed red drop in the last free slot, or the whole row. */
+  private drawUrgent(mark: UrgentMark | null): void {
+    if (!mark) return;
+    const g = this.dynamic;
+    const alpha = pulseAlpha(this.time.now, this.reducedMotion);
+    const rects = mark.kind === 'slot' ? [this.layout.slots[mark.index]!] : this.layout.slots;
+    for (const r of rects) {
+      g.lineStyle(5, THEME.alert, alpha);
+      g.strokeRoundedRect(r.x - 2, r.y - 2, r.w + 4, r.h + 4, THEME.radius.jar + 2);
+    }
+    if (mark.kind === 'slot') {
+      const r = rects[0]!;
+      drawDashedDrop(g, r.x + r.w / 2, r.y + r.h / 2, r.h * 0.62, THEME.alert, alpha, 4);
+    }
   }
 
   /** The way out the core suggests while a "!" shows, or null (the guide of level 1 keeps the subtitle line). */
@@ -1060,28 +1172,57 @@ export class PlayScene extends Phaser.Scene {
     });
   }
 
-  /** "BELT 1/2" and one pip per place, filled when taken; darker when full or just refused a tap. */
+  /**
+   * The belt load as a picture (#288): a strip of belt, then one bucket outline per place, filled when taken; darker
+   * and a little larger when the belt is full or has just refused a tap.
+   */
   private drawBeltLoad(flashing: boolean): void {
     const { used, capacity } = beltLoad(this.gs);
     const full = used >= capacity;
-    const value = t('play.belt', { used, capacity });
-    const color = full || flashing ? THEME.inkCss : THEME.subCss;
-    if (this.beltText.text !== value) this.beltText.setText(value);
-    if (this.beltText.style.color !== color) this.beltText.setColor(color);
-    if (capacity > MAX_PIPS) return;
-    const g = this.dynamic;
-    const x0 = this.beltText.x + this.beltText.width + THEME.space.sm;
-    const y = this.beltText.y - PIP / 2;
+    const strong = full || flashing;
     const grow = flashing ? 3 : 0;
-    for (let i = 0; i < capacity; i++) {
-      const x = x0 + i * (PIP + PIP_GAP) - grow / 2;
-      if (i < used) {
+    const m = beltLoadMarks(THEME.space.md, this.layout.slots[0]!.y - 20, used, capacity);
+    const g = this.dynamic;
+    g.fillStyle(THEME.belt, 1);
+    g.fillRoundedRect(m.belt.x, m.belt.y, m.belt.w, m.belt.h, m.belt.h / 2);
+    g.lineStyle(2, THEME.beltDark, 1);
+    for (let k = 1; k < 5; k++) g.lineBetween(m.belt.x + (k * m.belt.w) / 5, m.belt.y + 3, m.belt.x + (k * m.belt.w) / 5, m.belt.y + m.belt.h - 3);
+    g.lineStyle(2, THEME.ink, strong ? 1 : 0.6);
+    g.strokeRoundedRect(m.belt.x, m.belt.y, m.belt.w, m.belt.h, m.belt.h / 2);
+    for (const p of m.places) {
+      const x = p.x - grow / 2;
+      const y = p.y - grow / 2;
+      const w = p.w + grow;
+      if (p.taken) {
         g.fillStyle(THEME.ink, full ? 1 : 0.6);
-        g.fillRoundedRect(x, y - grow / 2, PIP + grow, PIP + grow, 4);
+        g.fillRoundedRect(x, y, w, w, 6);
       } else {
-        g.lineStyle(2, THEME.ink, 0.4);
-        g.strokeRoundedRect(x, y - grow / 2, PIP + grow, PIP + grow, 4);
+        const r = 6;
+        drawDashed(g, [[x + r, y], [x + w - r, y], [x + w, y + r], [x + w, y + w - r], [x + w - r, y + w], [x + r, y + w], [x, y + w - r], [x, y + r]], 5, 4, THEME.ink, 2, strong ? 0.9 : 0.5, 0, true);
       }
+    }
+    this.beltMarks = { x: m.belt.x, y: m.places[0]?.y ?? m.belt.y, w: m.right - m.belt.x, h: Math.max(m.belt.h, m.places[0]?.h ?? 0) };
+  }
+
+  /**
+   * Threads from the keys to their padlocks (#288): a gold line with ink dashes walking from the key to each padlock
+   * still closed, so "this opens that" is seen, not read. Still with reduced motion; gone once the padlocks open.
+   */
+  private drawKeyThreads(): void {
+    const threads = keyThreads(this.level, this.gs);
+    this.threads = threads.length;
+    if (threads.length === 0) return;
+    const g = this.dynamic;
+    const centre = (i: number): [number, number] => {
+      const r = cellRect(this.layout, this.level.width, i);
+      return [r.x + r.w / 2, r.y + r.h / 2];
+    };
+    const offset = marchOffset(this.time.now, this.reducedMotion);
+    for (const { key, lock } of threads) {
+      const path = threadPath(centre(key), centre(lock));
+      g.lineStyle(7, THEME.gold, 0.9);
+      g.strokePoints(path.map(([x, y]) => new Phaser.Math.Vector2(x, y)), false);
+      drawDashed(g, path, 6, 7, THEME.ink, 3, 1, offset);
     }
   }
 
@@ -1481,6 +1622,11 @@ export class PlayScene extends Phaser.Scene {
       skin: getProgress().skin,
       beltBusy: gs.belt.length + gs.pending.length > 0,
       belt: beltLoad(gs),
+      // The belt-load picture (#288) and the key threads drawn (#288).
+      beltMarks: this.beltMarks,
+      keyThreads: this.threads,
+      // Tabs under each column (#288): one per bucket hidden behind the three shown.
+      tabs: gs.queues.map((q) => queueTabs(q.length - COLUMN_SHOWN).length),
       // #77: the difficulty-change banner while it is open (what it says, the kinds it covers, its box), else null.
       banner: this.banner && { fact: this.banner.fact, why: this.banner.why, kinds: this.banner.changes.map((c) => c.kind), y: this.banner.y, h: this.banner.h },
       refusals: this.refusals,
@@ -1501,8 +1647,12 @@ export class PlayScene extends Phaser.Scene {
       slots: this.layout.slots,
       // Waiting slots holding a bucket: playtest telemetry records the highest occupancy (#68).
       slotsUsed: gs.slots.filter(Boolean).length,
+      // Which waiting slots hold a bucket, in order (#293: the pulsing slot is always an empty one).
+      slotFilled: gs.slots.map(Boolean),
       // Leftover pills currently drawn on the buckets (#145).
       leftoverHints: [...this.hintLabels],
+      // The pulsing jam sign (#293): the last free slot, or the whole row.
+      urgent: this.urgent,
       // The way out shown under the title while a "!" shows (#182), or null.
       escape: this.escape?.e && this.subtitleBefore ? { ...this.escape.e, key: escapeKey(this.escape.e) } : null,
       // Solved on demand (only the guide and tests read it), not at every level start.
@@ -1527,6 +1677,9 @@ export class PlayScene extends Phaser.Scene {
       hintMove: this.hintMove,
       hintShown: this.hintLayer !== null,
       tip: this.tip?.id ?? null,
+      // The legend sheet (#293, #288): where its button is, and while open the rows shown and where its ✕ is.
+      legendButton: LEGEND_BUTTON,
+      legend: this.legend ? { rows: this.legend.rows, others: this.legend.others, close: this.legend.close } : null,
       moves: this.moves,
       tipButton: { x: VIEW.width / 2, y: this.tipOkY },
       // The tip card's vertical extent and the belt it docks under (#177).

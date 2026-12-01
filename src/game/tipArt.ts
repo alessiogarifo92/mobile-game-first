@@ -1,8 +1,9 @@
 import Phaser from 'phaser';
 import { BLUE, RED, YELLOW } from '../core/colors';
+import { queueTabs } from '../core/marks';
 import type { CardTip } from '../core/onboarding';
 import { PAINT, THEME, css } from './theme';
-import { drawFilm, drawIce, drawStone, drawTunnel, iceCounter, label } from './ui';
+import { drawDashedDrop, drawDrop, drawFilm, drawIce, drawStone, drawTunnel, dropText, iceCounter, label } from './ui';
 
 /** Tips whose illustration is shared by the in-game card and How to play (#183): the rules How to play has no base page for. */
 export type SharedTipArt = 'ice' | 'film' | 'tunnel' | 'belt' | 'hidden' | 'queue' | 'leftover' | 'stone' | 'iceFilm' | 'iceTunnel' | 'hiddenFilm' | 'hiddenTunnel' | 'allPairs';
@@ -199,7 +200,7 @@ export function drawTipArt(
     sq(pixelX, yb, PAINT[RED]!);
     add(label(scene, cx + 90, yb, '←●', THEME.type.sm, css(PAINT[RED]!)));
   } else if (id === 'queue') {
-    // A column shows three buckets and "+2": two more wait behind them, out of sight.
+    // A column shows three buckets and two tabs under them (#288): two more wait behind them, out of sight.
     const jarAt = (bx: number, by: number, fill: number, alpha: number) => {
       g.fillStyle(fill, alpha);
       g.fillRoundedRect(bx - 22, by - 18, 44, 36, THEME.radius.jar / 2);
@@ -210,13 +211,18 @@ export function drawTipArt(
     g.fillStyle(THEME.ink, 0.06);
     g.fillRoundedRect(colX - 34, y0 + 104, 68, 140, THEME.radius.jar);
     [RED, YELLOW, BLUE].forEach((col, k) => jarAt(colX, y0 + 128 + k * 44, PAINT[col]!, k === 0 ? 1 : 0.55));
-    add(label(scene, colX, y0 + 262, '+2', THEME.type.sm, THEME.subCss));
+    for (const tab of queueTabs(2, 56, 8, 12)) {
+      g.fillStyle(THEME.beltDark, 1);
+      g.fillRoundedRect(colX + tab.x, y0 + 252 + tab.y, tab.w, tab.h, tab.h / 2);
+      g.lineStyle(2, THEME.subColor, 1);
+      g.strokeRoundedRect(colX + tab.x, y0 + 252 + tab.y, tab.w, tab.h, tab.h / 2);
+    }
     add(label(scene, cx, y0 + 190, '=', THEME.type.lg));
     jarAt(cx + 90, y0 + 190, THEME.hidden, 0.35);
     jarAt(cx + 150, y0 + 190, THEME.hidden, 0.35);
     add(label(scene, cx + 120, y0 + 236, '2', THEME.type.sm, THEME.subCss));
   } else {
-    // A bucket of 4 finds only 3 pixels of its colour in reach: 1 shot of paint comes back ("↩1").
+    // A bucket of 4 finds only 3 pixels of its colour in reach: 1 shot of paint comes back, the drop with "1" (#293).
     const y = y0 + 190;
     const bucket = (bx: number, n: string) => {
       g.fillStyle(PAINT[RED]!, 1);
@@ -225,22 +231,21 @@ export function drawTipArt(
       g.strokeRoundedRect(bx - 30, y - 30, 60, 60, THEME.radius.jar);
       add(label(scene, bx, y, n, THEME.type.md, '#ffffff'));
     };
-    // Then the same pill as a warning (#176): "!" when that paint would take the last free slot.
-    const pill = (px: number, text: string, risky: boolean) => {
-      const pw = risky ? 76 : 64;
-      g.fillStyle(risky ? THEME.ink : THEME.gold, 1);
-      g.fillRoundedRect(px - pw / 2, y - 66, pw, 32, 16);
-      g.lineStyle(3, risky ? THEME.white : THEME.ink, 1);
-      g.strokeRoundedRect(px - pw / 2, y - 66, pw, 32, 16);
-      add(label(scene, px, y - 50, text, THEME.type.xs, risky ? '#FFFFFF' : THEME.inkCss));
+    const drop = (dx: number, n: string) => {
+      drawDrop(g, dx, y - 52, 44, PAINT[RED]!, THEME.ink, 3);
+      const tx = dropText(PAINT[RED]!, y - 52, 44);
+      add(label(scene, dx, tx.y, n, THEME.type.xs, tx.color));
     };
     bucket(cx - 240, '4');
     add(label(scene, cx - 180, y, '→', THEME.type.md));
     [0, 1, 2].forEach((k) => sq(cx - 122 + k * 54, y, PAINT[RED]!));
     add(label(scene, cx - 6, y, '→', THEME.type.md));
     bucket(cx + 64, '1');
-    pill(cx + 64, '↩1', false);
-    bucket(cx + 200, '1');
-    pill(cx + 200, '↩1!', true);
+    drop(cx + 94, '1');
+    // Then the warning (#176, a sign since #293): the last free waiting slot, with the dashed drop that will take it.
+    const sx = cx + 200;
+    g.lineStyle(5, THEME.alert, 1);
+    g.strokeRoundedRect(sx - 36, y - 36, 72, 72, THEME.radius.jar);
+    drawDashedDrop(g, sx, y, 46, THEME.alert, 1, 4);
   }
 }

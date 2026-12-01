@@ -70,7 +70,7 @@ for (const size of [{ width: 360, height: 640 }, { width: 412, height: 915 }]) {
       await play(page, await mix<Move[]>(page, 'solution'));
       await waitSim(page, () => (window as unknown as { __mix: Sim }).__mix.overlay === 'win');
       expect(await mix(page, 'completedStage')).toBe(1);
-      expect(await mix(page, 'winHint')).toBe('Tap Album to see every bucket style');
+      expect(await mix(page, 'winHint')).toBe('Tap Album to see every bucket pattern');
     });
   });
 }

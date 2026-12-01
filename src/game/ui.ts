@@ -8,7 +8,9 @@ import { FILM_DISC, filmDashes, filmGlyph } from '../core/film';
 import type { TunnelRoof } from '../core/tunnel';
 import { PRIMARIES, type Primary } from '../core/colors';
 import { MURAL_SIDE, TILE_CELLS, tileCells } from '../core/mural';
-import { MURAL_PAINT, PAINT, THEME } from './theme';
+import { dashSegments, dropLabelY, dropOutline } from '../core/marks';
+import type { Point } from '../core/brownPixel';
+import { MURAL_PAINT, PAINT, THEME, contrast } from './theme';
 
 export interface ButtonOptions {
   fill?: number;
@@ -295,4 +297,33 @@ export function brownPixel(g: Phaser.GameObjects.Graphics, x: number, y: number,
     const [[cx, cy], [ex, ey]] = wedges[p] as [readonly [number, number], readonly [number, number]];
     g.lineBetween(cx, cy, ex, ey);
   }
+}
+
+const vec = (pts: readonly Point[]) => pts.map(([x, y]) => new Phaser.Math.Vector2(x, y));
+
+/** Paint drop (#293) `h` tall centred on (x, y): filled with the bucket's paint and rimmed, the shape that says "paint comes back". */
+export function drawDrop(g: Phaser.GameObjects.Graphics, x: number, y: number, h: number, fill: number, rim: number = THEME.ink, rimWidth = 3, alpha = 1): void {
+  const pts = vec(dropOutline(x, y, h));
+  g.fillStyle(fill, alpha);
+  g.fillPoints(pts, true);
+  g.lineStyle(rimWidth, rim, alpha);
+  g.strokePoints(pts, true);
+}
+
+/** Outline of a drop in dashes (#293): where paint would land, not paint yet. `offset` walks the dashes. */
+export function drawDashedDrop(g: Phaser.GameObjects.Graphics, x: number, y: number, h: number, color: number, alpha = 1, width = 4, offset = 0): void {
+  g.lineStyle(width, color, alpha);
+  for (const seg of dashSegments(dropOutline(x, y, h), h * 0.18, h * 0.12, offset, true)) g.strokePoints(vec(seg), false);
+}
+
+/** Dashes along any polyline (the key thread of #288, a dashed bucket outline). */
+export function drawDashed(g: Phaser.GameObjects.Graphics, points: readonly Point[], dash: number, gap: number, color: number, width: number, alpha = 1, offset = 0, closed = false): void {
+  g.lineStyle(width, color, alpha);
+  for (const seg of dashSegments(points, dash, gap, offset, closed)) g.strokePoints(vec(seg), false);
+}
+
+/** Where the drop's number sits, and in which ink: white or dark, whichever reads better on that paint (≥ 4.5:1 when possible). */
+export function dropText(fill: number, y: number, h: number): { y: number; color: string } {
+  const color = contrast(fill, THEME.white) >= contrast(fill, THEME.ink) ? '#FFFFFF' : THEME.inkCss;
+  return { y: dropLabelY(y, h), color };
 }

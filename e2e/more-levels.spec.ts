@@ -102,7 +102,7 @@ test('completing the first stage of universe 2 unlocks the first colour of its b
   expect(await mix(page, 'completedStage')).toBe(stages.length + 1);
   expect(await mix(page, 'completedUniverse')).toBeNull();
   // The stage message comes after the name and the moves, it does not replace them (#155).
-  expect(await mix(page, 'winText')).toMatch(/^".+" painted in \d+ moves\nStage complete! New bucket style unlocked$/);
+  expect(await mix(page, 'winText')).toMatch(/^".+" painted in \d+ moves\nStage complete! New bucket pattern unlocked$/);
   const buttons = await mix<{ second: { x: number; y: number } }>(page, 'winButtons');
   await page.waitForTimeout(PANEL_ARM_WAIT);
   await tap(page, buttons.second.x, buttons.second.y);

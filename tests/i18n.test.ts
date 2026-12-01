@@ -89,7 +89,7 @@ describe('i18n', () => {
 
 describe('stage vs universe wording (#154)', () => {
   it('calls the end of a stage "Stage", never "Mondo", in Italian', () => {
-    expect(translate('it', 'win.stageComplete')).toBe('Stage completato! Nuovo stile dei secchielli');
+    expect(translate('it', 'win.stageComplete')).toBe('Stage completato! Nuovo disegno sui secchielli');
     expect(translate('it', 'win.stageCompleteNoSkin')).toBe('Stage completato!');
     expect(translate('it', 'map.stage', { n: 3 })).toBe('Stage 3');
     expect(translate('en', 'win.stageCompleteNoSkin')).toBe('Stage complete!');

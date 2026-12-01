@@ -13,6 +13,8 @@ export const THEME = {
   ink: 0x2b2d42,
   inkCss: '#2B2D42',
   subCss: '#66637A',
+  /** The same grey as a number, for shapes: the rim of the queue tabs (#288). */
+  subColor: 0x66637a,
   white: 0xffffff,
   ice: 0xcfe8f7,
   /** Ice rim and cracks (#176): white cracks on the pale cover read at 1.26:1; this blue reaches 4.2:1 on it. */
@@ -22,6 +24,8 @@ export const THEME = {
   /** Stone block (#95): cool grey, apart from the warm hidden cover; bevel and speckles carry it without colour. */
   stone: 0xa3a6ad,
   stoneDark: 0x5f626b,
+  /** Warning red (the red paint): the last free waiting slot pulses in it before a jam (#293). */
+  alert: 0xe63946,
   /** Reward gold: the 'gold' skin, finished-universe skins. */
   gold: 0xffd166,
   font: 'ui-rounded, "Nunito", "Fredoka", system-ui, sans-serif',

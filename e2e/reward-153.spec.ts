@@ -15,8 +15,8 @@ type Point = { x: number; y: number };
 type Buttons = { next: Point; second: Point; use: Point | null };
 type Reward = { skin: string; inUse: boolean } | null;
 const COPY = {
-  en: { use: 'Use it now', stage: 'Stage complete! New bucket style unlocked' },
-  it: { use: 'Usalo subito', stage: 'Stage completato! Nuovo stile dei secchielli' },
+  en: { use: 'Use it now', stage: 'Stage complete! New bucket pattern unlocked' },
+  it: { use: 'Usalo subito', stage: 'Stage completato! Nuovo disegno sui secchielli' },
 };
 
 /** Opens level 10 with levels 1-9 done and wins it: stage 1 is complete, and its style ('dots') is the reward. */

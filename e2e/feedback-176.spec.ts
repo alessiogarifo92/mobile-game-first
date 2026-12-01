@@ -70,7 +70,7 @@ for (const size of [{ width: 360, height: 640 }, { width: 412, height: 915 }]) {
       expect(await mix<number[][]>(page, 'blockerUnlock')).toEqual([]);
     });
 
-    test('the "↩" tip shows the warning pill and explains the "!" (P4)', async ({ page }) => {
+    test('the leftover tip shows the drop and the pulsing last slot (P4, #293)', async ({ page }) => {
       await start(page, ['leftover'], 'it');
       await openLevel(page, 10);
       const columns = await mix<Rect[]>(page, 'columns');
@@ -78,8 +78,10 @@ for (const size of [{ width: 360, height: 640 }, { width: 412, height: 915 }]) {
       await waitSim(page, () => (window as unknown as { __mix: { tip: string | null } }).__mix.tip !== null);
       expect(await mix<string | null>(page, 'tip')).toBe('leftover');
       const shown = await texts(page);
-      expect(shown).toEqual(expect.arrayContaining(['↩1', '↩1!']));
-      expect(shown.some((t) => t.includes('se lo lanci adesso') && t.includes('"!"'))).toBe(true);
+      // #293: the drop carries the number, the dashed drop in the last free slot replaces the "!".
+      expect(shown).toContain('1');
+      expect(shown.some((t) => t.includes('↩'))).toBe(false);
+      expect(shown.some((t) => t.includes('se lo lanci adesso') && t.includes('goccia tratteggiata'))).toBe(true);
       await shot(page, '04-scheda-ritorno-con-punto-esclamativo');
       expect(await dismissTip(page)).toBe('leftover');
     });

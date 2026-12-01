@@ -48,20 +48,39 @@ export interface LeftoverHint {
   leftover: number;
   /** Warning level: the return takes the last free slot, or finds none. */
   risky: boolean;
-  /** Pill text, e.g. "↩16" or "↩3!". */
+  /**
+   * Short form of the mark, published for tests and the playtest harness: the number in the drop, with "!" when it is
+   * risky ("16", "3!"). Nothing on screen spells it: the board draws a paint drop with the number (#293).
+   */
   label: string;
 }
 
-/** What the board shows on a bucket for its forecast, or null when nothing would come back. */
+/** What the board shows on a bucket for its forecast (a drop with the number), or null when nothing would come back. */
 export function leftoverHint(f: LeftoverForecast): LeftoverHint | null {
   if (f.leftover <= 0) return null;
   const risky = f.fillsLastSlot || f.jams;
-  return { leftover: f.leftover, risky, label: `↩${f.leftover}${risky ? '!' : ''}` };
+  return { leftover: f.leftover, risky, label: `${f.leftover}${risky ? '!' : ''}` };
+}
+
+/**
+ * Where the board shows that a launch now would use up the waiting slots (#293, the old "!"):
+ * - `slot`: a returning bucket would take the last free slot, `index`; the board draws a dashed drop pulsing in it.
+ * - `full`: a returning bucket would find no slot at all; the board makes the whole waiting row pulse.
+ * Null when no launchable bucket is risky. `forecasts` are those of the buckets that show a drop, as drawn.
+ */
+export type UrgentMark = { kind: 'slot'; index: number } | { kind: 'full' };
+
+export function urgentMark(state: GameState, forecasts: readonly LeftoverForecast[]): UrgentMark | null {
+  if (state.status !== 'playing') return null;
+  const index = state.slots.indexOf(null);
+  if (index >= 0 && freeSlots(state) === 1 && forecasts.some((f) => f.fillsLastSlot)) return { kind: 'slot', index };
+  if (index < 0 && forecasts.some((f) => f.jams)) return { kind: 'full' };
+  return null;
 }
 
 /**
  * How to get out of the jam a "!" warns about (#182), from the buckets the player could launch now:
- * - `empty`: one of them would not come back (no "↩"). Launch it first; from a waiting slot it also frees that slot.
+ * - `empty`: one of them would not come back (no drop). Launch it first; from a waiting slot it also frees that slot.
  *   A slot is preferred to a column, then the leftmost.
  * - `extraSlot`: none is safe, but the jam panel will still offer "+1 slot" (once per attempt).
  * - `order`: none is safe and "+1 slot" is used: only another order of launches avoids the jam.
@@ -96,7 +115,7 @@ export function escapeKey(e: JamEscape): 'escape.column' | 'escape.slot' | 'esca
 /**
  * What a level's buckets can do on its starting board, to teach the card before it happens (#225): the forecast of every
  * bucket of every column on the untouched board. `canReturn` is true when one would come back with paint left over (the
- * "↩" case, and a fuller board only makes it less likely later); `canBeBlocked` when one would ride a whole lap without
+ * drop case, and a fuller board only makes it less likely later); `canBeBlocked` when one would ride a whole lap without
  * landing a shot (the blocked-lane case, #146).
  */
 export function levelCases(level: Level): { canReturn: boolean; canBeBlocked: boolean } {
