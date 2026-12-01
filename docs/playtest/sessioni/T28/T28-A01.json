@@ -1,0 +1,731 @@
+{
+  "schemaVersion": 1,
+  "sessionId": "T28-A01",
+  "agent": {
+    "agentId": "A01",
+    "profileId": "P01"
+  },
+  "turn": 28,
+  "build": {
+    "commit": "279080cea650",
+    "version": "0.7.0",
+    "tag": "playtest-u5-5",
+    "variant": "normale"
+  },
+  "device": {
+    "viewport": "360x640",
+    "language": "it"
+  },
+  "startSave": {
+    "unlocked": 401,
+    "completedThrough": 400,
+    "seenTips": [
+      "guide",
+      "slots",
+      "belt",
+      "mixing",
+      "queue",
+      "ice",
+      "hidden",
+      "stone",
+      "brown",
+      "lock",
+      "covered",
+      "film",
+      "tunnel"
+    ]
+  },
+  "plan": {
+    "packs": [
+      "S41"
+    ],
+    "levelIds": [
+      401,
+      402,
+      403,
+      404,
+      405,
+      406,
+      407,
+      408,
+      409,
+      410
+    ]
+  },
+  "startedAt": "2026-12-01T19:58:46.183Z",
+  "endedAt": "2026-12-01T20:12:22.442Z",
+  "endReason": "piano-finito",
+  "levels": [
+    {
+      "levelId": 401,
+      "result": "vinto",
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "vinto",
+          "durationMs": 51053,
+          "timeToFirstTapMs": 6277,
+          "ticks": 514,
+          "taps": 17,
+          "offTargetTaps": 0,
+          "launches": 16,
+          "refusals": 0,
+          "blockedTaps": 0,
+          "jams": 0,
+          "extraSlotUsed": false,
+          "maxSlotsUsed": 2,
+          "slotCount": 2,
+          "maxBeltUsed": 2,
+          "beltCapacity": 2,
+          "painted": 80,
+          "targets": 80,
+          "remaining": {
+            "ice": 0,
+            "hidden": 0,
+            "locked": 0,
+            "covered": 0
+          },
+          "stoneSplashes": 0,
+          "reveals": 0,
+          "tipsShown": [
+            "leftover"
+          ],
+          "tipDismissMs": 5635,
+          "consoleErrors": 0,
+          "screenshots": [
+            "0002.png",
+            "0003.png",
+            "0004.png",
+            "0005.png",
+            "0006.png",
+            "0007.png",
+            "0008.png",
+            "0009.png"
+          ]
+        }
+      ],
+      "feedback": {
+        "understood": 3,
+        "perceivedDifficulty": 2,
+        "mood": "divertito",
+        "beltRefusalUnderstood": null,
+        "jamFairness": null,
+        "notUnderstood": "Mi è comparsa una scheda con una goccia col numero e un quadratino tratteggiato: non l ho letta, ho premuto Ho capito. Ci sono dei lucchetti con un filo giallo tratteggiato che non so a cosa servano. Il marrone è venuto da solo.",
+        "wouldContinue": true,
+        "freeText": "Ho toccato le colonne colorate e a un certo punto i secchielli in attesa. Ho vinto, bello il disegno finale."
+      }
+    },
+    {
+      "levelId": 402,
+      "result": "vinto",
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "vinto",
+          "durationMs": 85740,
+          "timeToFirstTapMs": 5903,
+          "ticks": 934,
+          "taps": 25,
+          "offTargetTaps": 0,
+          "launches": 21,
+          "refusals": 0,
+          "blockedTaps": 3,
+          "jams": 0,
+          "extraSlotUsed": false,
+          "maxSlotsUsed": 2,
+          "slotCount": 2,
+          "maxBeltUsed": 2,
+          "beltCapacity": 2,
+          "painted": 80,
+          "targets": 80,
+          "remaining": {
+            "ice": 0,
+            "hidden": 0,
+            "locked": 0,
+            "covered": 0
+          },
+          "stoneSplashes": 0,
+          "reveals": 0,
+          "tipsShown": [
+            "blocked"
+          ],
+          "tipDismissMs": 5639,
+          "consoleErrors": 0,
+          "screenshots": [
+            "0012.png",
+            "0013.png",
+            "0014.png",
+            "0015.png",
+            "0016.png",
+            "0017.png",
+            "0018.png",
+            "0019.png",
+            "0020.png",
+            "0021.png",
+            "0022.png",
+            "0023.png",
+            "0024.png",
+            "0025.png"
+          ]
+        }
+      ],
+      "feedback": {
+        "understood": 3,
+        "perceivedDifficulty": 3,
+        "mood": "neutro",
+        "beltRefusalUnderstood": 2,
+        "jamFairness": null,
+        "notUnderstood": "Le gocce col numero sui secchielli: erano rosse e blu con un numero piccolo, non so cosa contassero. In alto una scritta diceva di lanciare prima quello senza goccia, ma non l ho letta subito. Il secchiello blu e quello giallo restavano in attesa e non partivano.",
+        "wouldContinue": true,
+        "freeText": "Un po confusa quando i secchielli non partivano. Poi sono partiti tutti."
+      }
+    },
+    {
+      "levelId": 403,
+      "result": "vinto",
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "vinto",
+          "durationMs": 38555,
+          "timeToFirstTapMs": 6440,
+          "ticks": 451,
+          "taps": 13,
+          "offTargetTaps": 0,
+          "launches": 13,
+          "refusals": 0,
+          "blockedTaps": 0,
+          "jams": 0,
+          "extraSlotUsed": false,
+          "maxSlotsUsed": 1,
+          "slotCount": 2,
+          "maxBeltUsed": 2,
+          "beltCapacity": 2,
+          "painted": 80,
+          "targets": 80,
+          "remaining": {
+            "ice": 0,
+            "hidden": 0,
+            "locked": 0,
+            "covered": 0
+          },
+          "stoneSplashes": 0,
+          "reveals": 0,
+          "tipsShown": [],
+          "tipDismissMs": null,
+          "consoleErrors": 0,
+          "screenshots": [
+            "0028.png",
+            "0029.png",
+            "0030.png",
+            "0031.png",
+            "0032.png",
+            "0033.png"
+          ]
+        }
+      ],
+      "feedback": {
+        "understood": 4,
+        "perceivedDifficulty": 1,
+        "mood": "divertito",
+        "beltRefusalUnderstood": null,
+        "jamFairness": null,
+        "notUnderstood": "C era scritto Difficile con un rombo grigio sotto il titolo ma mi è sembrato facilissimo. I lucchetti col filo e la chiave non so cosa facessero.",
+        "wouldContinue": true,
+        "freeText": "Facile, ho toccato i secchielli colorati e basta."
+      }
+    },
+    {
+      "levelId": 404,
+      "result": "vinto",
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "vinto",
+          "durationMs": 58348,
+          "timeToFirstTapMs": 5857,
+          "ticks": 684,
+          "taps": 19,
+          "offTargetTaps": 0,
+          "launches": 19,
+          "refusals": 0,
+          "blockedTaps": 0,
+          "jams": 0,
+          "extraSlotUsed": false,
+          "maxSlotsUsed": 2,
+          "slotCount": 2,
+          "maxBeltUsed": 2,
+          "beltCapacity": 2,
+          "painted": 101,
+          "targets": 101,
+          "remaining": {
+            "ice": 0,
+            "hidden": 0,
+            "locked": 0,
+            "covered": 0
+          },
+          "stoneSplashes": 0,
+          "reveals": 0,
+          "tipsShown": [],
+          "tipDismissMs": null,
+          "consoleErrors": 0,
+          "screenshots": [
+            "0036.png",
+            "0037.png",
+            "0038.png",
+            "0039.png",
+            "0040.png",
+            "0041.png",
+            "0042.png",
+            "0043.png",
+            "0044.png"
+          ]
+        }
+      ],
+      "feedback": {
+        "understood": 3,
+        "perceivedDifficulty": 2,
+        "mood": "divertito",
+        "beltRefusalUnderstood": 3,
+        "jamFairness": null,
+        "notUnderstood": "Le gocce con il numero e la goccia tratteggiata rossa che pulsava nello slot: non so cosa volessero dire. Il disegno finale mostra la Terra, carino.",
+        "wouldContinue": true,
+        "freeText": "Ho toccato quelli che brillavano."
+      }
+    },
+    {
+      "levelId": 405,
+      "result": "vinto",
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "vinto",
+          "durationMs": 60699,
+          "timeToFirstTapMs": 6924,
+          "ticks": 715,
+          "taps": 23,
+          "offTargetTaps": 0,
+          "launches": 21,
+          "refusals": 2,
+          "blockedTaps": 0,
+          "jams": 0,
+          "extraSlotUsed": false,
+          "maxSlotsUsed": 1,
+          "slotCount": 2,
+          "maxBeltUsed": 2,
+          "beltCapacity": 2,
+          "painted": 104,
+          "targets": 104,
+          "remaining": {
+            "ice": 0,
+            "hidden": 0,
+            "locked": 0,
+            "covered": 0
+          },
+          "stoneSplashes": 0,
+          "reveals": 0,
+          "tipsShown": [],
+          "tipDismissMs": null,
+          "consoleErrors": 0,
+          "screenshots": [
+            "0046.png",
+            "0047.png",
+            "0048.png",
+            "0049.png",
+            "0050.png",
+            "0051.png",
+            "0052.png",
+            "0053.png",
+            "0054.png"
+          ]
+        }
+      ],
+      "feedback": {
+        "understood": 3,
+        "perceivedDifficulty": 2,
+        "mood": "divertito",
+        "beltRefusalUnderstood": 3,
+        "jamFairness": null,
+        "notUnderstood": "Sempre le gocce col numero sui secchielli e la goccia tratteggiata rossa nello slot. Sotto le colonne vedevo delle linguette grigie, non so cosa fossero.",
+        "wouldContinue": true,
+        "freeText": "Giove, con la macchia rossa. Bello."
+      }
+    },
+    {
+      "levelId": 406,
+      "result": "vinto",
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "ingorgo",
+          "durationMs": 34714,
+          "timeToFirstTapMs": 5329,
+          "ticks": 295,
+          "taps": 14,
+          "offTargetTaps": 1,
+          "launches": 9,
+          "refusals": 2,
+          "blockedTaps": 0,
+          "jams": 2,
+          "extraSlotUsed": true,
+          "maxSlotsUsed": 3,
+          "slotCount": 2,
+          "maxBeltUsed": 2,
+          "beltCapacity": 2,
+          "painted": 31,
+          "targets": 82,
+          "remaining": {
+            "ice": 0,
+            "hidden": 0,
+            "locked": 0,
+            "covered": 0
+          },
+          "stoneSplashes": 0,
+          "reveals": 0,
+          "tipsShown": [],
+          "tipDismissMs": null,
+          "consoleErrors": 0,
+          "screenshots": [
+            "0056.png",
+            "0057.png",
+            "0058.png",
+            "0059.png",
+            "0060.png",
+            "0061.png"
+          ]
+        },
+        {
+          "attempt": 2,
+          "outcome": "vinto",
+          "durationMs": 64450,
+          "timeToFirstTapMs": 5613,
+          "ticks": 758,
+          "taps": 20,
+          "offTargetTaps": 0,
+          "launches": 18,
+          "refusals": 1,
+          "blockedTaps": 0,
+          "jams": 0,
+          "extraSlotUsed": false,
+          "maxSlotsUsed": 2,
+          "slotCount": 2,
+          "maxBeltUsed": 2,
+          "beltCapacity": 2,
+          "painted": 82,
+          "targets": 82,
+          "remaining": {
+            "ice": 0,
+            "hidden": 0,
+            "locked": 0,
+            "covered": 0
+          },
+          "stoneSplashes": 0,
+          "reveals": 0,
+          "tipsShown": [],
+          "tipDismissMs": null,
+          "consoleErrors": 0,
+          "screenshots": [
+            "0062.png",
+            "0063.png",
+            "0064.png",
+            "0065.png",
+            "0066.png",
+            "0067.png",
+            "0068.png",
+            "0069.png",
+            "0070.png",
+            "0071.png",
+            "0072.png",
+            "0073.png",
+            "0074.png",
+            "0075.png"
+          ]
+        }
+      ],
+      "feedback": {
+        "understood": 3,
+        "perceivedDifficulty": 3,
+        "mood": "neutro",
+        "beltRefusalUnderstood": 2,
+        "jamFairness": 2,
+        "notUnderstood": "Al primo tentativo è venuto Ingorgo! subito e non ho capito perché: ho solo toccato i secchielli. Ho premuto +1 slot e mi è tornato Ingorgo subito. Le gocce col numero rosse nello slot non le capisco. Al secondo tentativo ho aspettato un po e ho vinto.",
+        "wouldContinue": true,
+        "freeText": "Un po ingiusto la prima volta, ma poi bello. Saturno con gli anelli marroni."
+      }
+    },
+    {
+      "levelId": 407,
+      "result": "vinto",
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "vinto",
+          "durationMs": 65057,
+          "timeToFirstTapMs": 5493,
+          "ticks": 767,
+          "taps": 20,
+          "offTargetTaps": 0,
+          "launches": 19,
+          "refusals": 1,
+          "blockedTaps": 0,
+          "jams": 0,
+          "extraSlotUsed": false,
+          "maxSlotsUsed": 1,
+          "slotCount": 2,
+          "maxBeltUsed": 2,
+          "beltCapacity": 2,
+          "painted": 75,
+          "targets": 75,
+          "remaining": {
+            "ice": 0,
+            "hidden": 0,
+            "locked": 0,
+            "covered": 0
+          },
+          "stoneSplashes": 0,
+          "reveals": 0,
+          "tipsShown": [],
+          "tipDismissMs": null,
+          "consoleErrors": 0,
+          "screenshots": [
+            "0078.png",
+            "0079.png",
+            "0080.png",
+            "0081.png",
+            "0082.png",
+            "0083.png",
+            "0084.png",
+            "0085.png",
+            "0086.png",
+            "0087.png",
+            "0088.png",
+            "0089.png",
+            "0090.png"
+          ]
+        }
+      ],
+      "feedback": {
+        "understood": 3,
+        "perceivedDifficulty": 2,
+        "mood": "divertito",
+        "beltRefusalUnderstood": 3,
+        "jamFairness": null,
+        "notUnderstood": "Le solite gocce col numero. Il secchiello blu con la goccia non partiva, poi sì.",
+        "wouldContinue": true,
+        "freeText": "Urano verde con la linea marrone. Facile."
+      }
+    },
+    {
+      "levelId": 408,
+      "result": "vinto",
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "vinto",
+          "durationMs": 60927,
+          "timeToFirstTapMs": 5101,
+          "ticks": 676,
+          "taps": 18,
+          "offTargetTaps": 0,
+          "launches": 17,
+          "refusals": 0,
+          "blockedTaps": 0,
+          "jams": 1,
+          "extraSlotUsed": true,
+          "maxSlotsUsed": 3,
+          "slotCount": 2,
+          "maxBeltUsed": 2,
+          "beltCapacity": 2,
+          "painted": 101,
+          "targets": 101,
+          "remaining": {
+            "ice": 0,
+            "hidden": 0,
+            "locked": 0,
+            "covered": 0
+          },
+          "stoneSplashes": 0,
+          "reveals": 0,
+          "tipsShown": [],
+          "tipDismissMs": null,
+          "consoleErrors": 0,
+          "screenshots": [
+            "0092.png",
+            "0093.png",
+            "0094.png",
+            "0095.png",
+            "0096.png",
+            "0097.png",
+            "0098.png",
+            "0099.png",
+            "0100.png",
+            "0101.png",
+            "0102.png",
+            "0103.png",
+            "0104.png"
+          ]
+        }
+      ],
+      "feedback": {
+        "understood": 3,
+        "perceivedDifficulty": 3,
+        "mood": "neutro",
+        "beltRefusalUnderstood": 2,
+        "jamFairness": 3,
+        "notUnderstood": "Sono rimasti tre secchielli con le gocce e non partivano: poi è uscito Ingorgo, ho premuto +1 slot e dopo toccandoli sono partiti. Non ho capito perché prima non partivano. In alto c era una scritta piccola che diceva di cambiare l ordine, non l ho letta bene.",
+        "wouldContinue": true,
+        "freeText": "Mancavano solo 4 pixel arancioni in alto a destra, però poi ho vinto."
+      }
+    },
+    {
+      "levelId": 409,
+      "result": "vinto",
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "vinto",
+          "durationMs": 81572,
+          "timeToFirstTapMs": 5882,
+          "ticks": 917,
+          "taps": 26,
+          "offTargetTaps": 0,
+          "launches": 24,
+          "refusals": 1,
+          "blockedTaps": 0,
+          "jams": 1,
+          "extraSlotUsed": true,
+          "maxSlotsUsed": 3,
+          "slotCount": 2,
+          "maxBeltUsed": 2,
+          "beltCapacity": 2,
+          "painted": 97,
+          "targets": 97,
+          "remaining": {
+            "ice": 0,
+            "hidden": 0,
+            "locked": 0,
+            "covered": 0
+          },
+          "stoneSplashes": 0,
+          "reveals": 0,
+          "tipsShown": [],
+          "tipDismissMs": null,
+          "consoleErrors": 0,
+          "screenshots": [
+            "0106.png",
+            "0107.png",
+            "0108.png",
+            "0109.png",
+            "0110.png",
+            "0111.png",
+            "0112.png",
+            "0113.png",
+            "0114.png",
+            "0115.png",
+            "0116.png",
+            "0117.png",
+            "0118.png",
+            "0119.png",
+            "0120.png"
+          ]
+        }
+      ],
+      "feedback": {
+        "understood": 3,
+        "perceivedDifficulty": 3,
+        "mood": "divertito",
+        "beltRefusalUnderstood": 2,
+        "jamFairness": 3,
+        "notUnderstood": "Di nuovo Ingorgo, ho premuto +1 slot e ho vinto. Non so bene perché alcuni secchielli con la goccia non partono. Il disegno finale è un cuore, bello.",
+        "wouldContinue": true,
+        "freeText": "Un cuore nel marrone!"
+      }
+    },
+    {
+      "levelId": 410,
+      "result": "vinto",
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "vinto",
+          "durationMs": 91919,
+          "timeToFirstTapMs": 5699,
+          "ticks": 1082,
+          "taps": 31,
+          "offTargetTaps": 0,
+          "launches": 26,
+          "refusals": 5,
+          "blockedTaps": 0,
+          "jams": 0,
+          "extraSlotUsed": false,
+          "maxSlotsUsed": 2,
+          "slotCount": 2,
+          "maxBeltUsed": 2,
+          "beltCapacity": 2,
+          "painted": 105,
+          "targets": 105,
+          "remaining": {
+            "ice": 0,
+            "hidden": 0,
+            "locked": 0,
+            "covered": 0
+          },
+          "stoneSplashes": 0,
+          "reveals": 0,
+          "tipsShown": [],
+          "tipDismissMs": null,
+          "consoleErrors": 0,
+          "screenshots": [
+            "0122.png",
+            "0123.png",
+            "0124.png",
+            "0125.png",
+            "0126.png",
+            "0127.png",
+            "0128.png",
+            "0129.png",
+            "0130.png",
+            "0131.png",
+            "0132.png",
+            "0133.png",
+            "0134.png",
+            "0135.png",
+            "0136.png"
+          ]
+        }
+      ],
+      "feedback": {
+        "understood": 3,
+        "perceivedDifficulty": 3,
+        "mood": "divertito",
+        "beltRefusalUnderstood": 3,
+        "jamFairness": null,
+        "notUnderstood": "In alto una scritta Livello boss che ho chiuso subito. Il disegno finale sembrava tanti pezzettini sparsi, non ho capito cosa rappresentasse. Alla fine è venuta una scheda con tre secchielli con un anello e un bottone Usalo subito: non ho capito a cosa servono i secchielli nuovi.",
+        "wouldContinue": true,
+        "freeText": "Boss vinto al primo colpo senza ingorghi."
+      }
+    }
+  ],
+  "session": {
+    "telemetry": {
+      "durationMs": 816259,
+      "actions": 236,
+      "screens": {
+        "menu": 1,
+        "play": 11
+      },
+      "languageChanges": 0,
+      "uncaughtErrors": [],
+      "stuckScreens": []
+    },
+    "feedback": {
+      "fun": 4,
+      "wouldReturn": 4,
+      "stoppedBecause": "Ho finito i dieci livelli, mi è piaciuto, ora vorrei andare a giocare altro.",
+      "bestMoment": "Quando è venuto fuori il cuore di Plutone e quando ho vinto il boss.",
+      "worstMoment": "Quando è uscito Ingorgo! subito su Saturno e anche il +1 slot non è servito.",
+      "freeText": "(a) In alto a destra non c era un tastino piccolo che ho usato; ho visto in alto delle rotelle e freccette e un i piccolo ma non li ho toccati, io volevo solo giocare. (b) Sì, la goccia col numero l ho vista sui secchielli, pensavo fosse un numero di quanti colpi mancavano; la goccia tratteggiata che pulsa nello slot pensavo fosse il posto dove mettere un secchiello. Il filo tra chiave e lucchetti l ho visto: pensavo fosse decorazione, un filo dorato. Le linguette sotto le colonne le ho viste come righine grigie, non so cosa siano. Le sagome tratteggiate sul nastro: non le ho notate bene. (c) Il premio a fine stage: è apparso un bottone con tre secchielli con un anello e Tocca Album, non l ho capito, ho premuto Avanti."
+    }
+  },
+  "bugs": []
+}
