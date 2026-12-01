@@ -1,0 +1,803 @@
+{
+  "schemaVersion": 1,
+  "sessionId": "T27-A05",
+  "agent": {
+    "agentId": "A05",
+    "profileId": "P05"
+  },
+  "turn": 27,
+  "build": {
+    "commit": "181969bc040f",
+    "version": "0.7.0",
+    "tag": "playtest-u5-4",
+    "variant": "normale"
+  },
+  "device": {
+    "viewport": "412x915",
+    "language": "it"
+  },
+  "startSave": {
+    "unlocked": 441,
+    "completedThrough": 440,
+    "seenTips": [
+      "guide",
+      "slots",
+      "belt",
+      "mixing",
+      "queue",
+      "ice",
+      "hidden",
+      "stone",
+      "brown",
+      "lock",
+      "covered",
+      "film",
+      "tunnel",
+      "iceFilm"
+    ]
+  },
+  "plan": {
+    "packs": [
+      "S45"
+    ],
+    "levelIds": [
+      441,
+      442,
+      443,
+      444,
+      445,
+      446,
+      447,
+      448,
+      449,
+      450
+    ]
+  },
+  "startedAt": "2026-12-01T11:33:08.676Z",
+  "endedAt": "2026-12-01T11:52:30.123Z",
+  "endReason": "piano-finito",
+  "levels": [
+    {
+      "levelId": 441,
+      "result": "vinto",
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "vinto",
+          "durationMs": 55772,
+          "timeToFirstTapMs": 7778,
+          "ticks": 550,
+          "taps": 11,
+          "offTargetTaps": 0,
+          "launches": 10,
+          "refusals": 0,
+          "blockedTaps": 0,
+          "jams": 0,
+          "extraSlotUsed": false,
+          "maxSlotsUsed": 1,
+          "slotCount": 2,
+          "maxBeltUsed": 2,
+          "beltCapacity": 2,
+          "painted": 59,
+          "targets": 59,
+          "remaining": {
+            "ice": 0,
+            "hidden": 0,
+            "locked": 0,
+            "covered": 0
+          },
+          "stoneSplashes": 0,
+          "reveals": 0,
+          "tipsShown": [
+            "iceTunnel"
+          ],
+          "tipDismissMs": 7347,
+          "consoleErrors": 0,
+          "screenshots": [
+            "0002.png",
+            "0003.png",
+            "0004.png",
+            "0005.png",
+            "0006.png",
+            "0007.png",
+            "0008.png",
+            "0009.png",
+            "0010.png",
+            "0011.png",
+            "0012.png",
+            "0013.png",
+            "0014.png",
+            "0015.png",
+            "0016.png"
+          ]
+        }
+      ],
+      "feedback": {
+        "understood": 4,
+        "perceivedDifficulty": 1,
+        "mood": "neutro",
+        "notUnderstood": "La scheda con il quadratino di ghiaccio e la galleria non l'ho letta. Non so cosa significhi il numero 1 sui quadratini con la striscia chiara, e cosa sia la barra scura in basso a sinistra. Non so cosa sia NASTRO 0/2.",
+        "wouldContinue": true,
+        "freeText": "Ho toccato le colonne a caso e si riempiva da sola. Facile, ho vinto in 10 mosse senza capire i quadratini speciali."
+      }
+    },
+    {
+      "levelId": 442,
+      "result": "vinto",
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "ingorgo",
+          "durationMs": 58908,
+          "timeToFirstTapMs": 5807,
+          "ticks": 570,
+          "taps": 19,
+          "offTargetTaps": 1,
+          "launches": 15,
+          "refusals": 1,
+          "blockedTaps": 0,
+          "jams": 1,
+          "extraSlotUsed": false,
+          "maxSlotsUsed": 2,
+          "slotCount": 2,
+          "maxBeltUsed": 2,
+          "beltCapacity": 2,
+          "painted": 44,
+          "targets": 91,
+          "remaining": {
+            "ice": 0,
+            "hidden": 0,
+            "locked": 0,
+            "covered": 0
+          },
+          "stoneSplashes": 0,
+          "reveals": 0,
+          "tipsShown": [
+            "leftover"
+          ],
+          "tipDismissMs": 5255,
+          "consoleErrors": 0,
+          "screenshots": [
+            "0018.png",
+            "0019.png",
+            "0020.png",
+            "0021.png",
+            "0022.png",
+            "0023.png",
+            "0024.png",
+            "0025.png",
+            "0026.png",
+            "0027.png",
+            "0028.png"
+          ]
+        },
+        {
+          "attempt": 2,
+          "outcome": "vinto",
+          "durationMs": 94364,
+          "timeToFirstTapMs": 7019,
+          "ticks": 1110,
+          "taps": 28,
+          "offTargetTaps": 0,
+          "launches": 26,
+          "refusals": 1,
+          "blockedTaps": 0,
+          "jams": 0,
+          "extraSlotUsed": false,
+          "maxSlotsUsed": 2,
+          "slotCount": 2,
+          "maxBeltUsed": 2,
+          "beltCapacity": 2,
+          "painted": 91,
+          "targets": 91,
+          "remaining": {
+            "ice": 0,
+            "hidden": 0,
+            "locked": 0,
+            "covered": 0
+          },
+          "stoneSplashes": 0,
+          "reveals": 0,
+          "tipsShown": [],
+          "tipDismissMs": null,
+          "consoleErrors": 0,
+          "screenshots": [
+            "0029.png",
+            "0030.png",
+            "0031.png",
+            "0032.png",
+            "0033.png",
+            "0034.png",
+            "0035.png",
+            "0036.png",
+            "0037.png",
+            "0038.png",
+            "0039.png",
+            "0040.png",
+            "0041.png",
+            "0042.png",
+            "0043.png",
+            "0044.png",
+            "0045.png"
+          ]
+        }
+      ],
+      "feedback": {
+        "understood": 3,
+        "perceivedDifficulty": 3,
+        "mood": "divertito",
+        "jamFairness": 3,
+        "notUnderstood": "Non ho letto la scheda sul secchiello che torna. Non capisco la chiave in alto a destra e i lucchetti in basso, ne i marroni a forma di tenda con la freccia. Le freccette con il numero e il punto esclamativo sopra i secchielli e il +3 +2 sotto le colonne non li ho capiti. Non capisco bene perche i pixel hanno due colori a triangolo.",
+        "wouldContinue": true,
+        "freeText": "Primo tentativo: ho toccato tutte le colonne in fila di fretta e sono finito in ingorgo, gli slot attesa erano pieni, e mi e sembrato un po colpa mia. Riprovato piano e vinto. Ho visto le righe di suggerimento ma non le ho lette."
+      }
+    },
+    {
+      "levelId": 443,
+      "result": "vinto",
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "vinto",
+          "durationMs": 70569,
+          "timeToFirstTapMs": 6837,
+          "ticks": 781,
+          "taps": 23,
+          "offTargetTaps": 0,
+          "launches": 19,
+          "refusals": 3,
+          "blockedTaps": 0,
+          "jams": 0,
+          "extraSlotUsed": false,
+          "maxSlotsUsed": 1,
+          "slotCount": 2,
+          "maxBeltUsed": 2,
+          "beltCapacity": 2,
+          "painted": 68,
+          "targets": 68,
+          "remaining": {
+            "ice": 0,
+            "hidden": 0,
+            "locked": 0,
+            "covered": 0
+          },
+          "stoneSplashes": 0,
+          "reveals": 0,
+          "tipsShown": [
+            "blocked"
+          ],
+          "tipDismissMs": 4297,
+          "consoleErrors": 0,
+          "screenshots": [
+            "0047.png",
+            "0048.png",
+            "0049.png",
+            "0050.png",
+            "0051.png",
+            "0052.png",
+            "0053.png",
+            "0054.png",
+            "0055.png",
+            "0056.png",
+            "0057.png",
+            "0058.png",
+            "0059.png",
+            "0060.png",
+            "0061.png",
+            "0062.png"
+          ]
+        }
+      ],
+      "feedback": {
+        "understood": 3,
+        "perceivedDifficulty": 2,
+        "mood": "divertito",
+        "notUnderstood": "Non ho letto la scheda Corsia bloccata, ho solo visto un quadratino blu con una freccia verso un cerchio con due pallini. Non capisco perche un secchiello rosso restava fermo in attesa con una freccia e un numero 6 sotto. Non so cosa vogliano dire i triangoli con il pallino sui pixel.",
+        "wouldContinue": true,
+        "freeText": "Vinto al primo tentativo, bella luna. A un certo punto i secchielli non partivano e sono andato a tentoni."
+      }
+    },
+    {
+      "levelId": 444,
+      "result": "vinto",
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "vinto",
+          "durationMs": 139339,
+          "timeToFirstTapMs": 6446,
+          "ticks": 1641,
+          "taps": 42,
+          "offTargetTaps": 0,
+          "launches": 38,
+          "refusals": 4,
+          "blockedTaps": 0,
+          "jams": 0,
+          "extraSlotUsed": false,
+          "maxSlotsUsed": 2,
+          "slotCount": 2,
+          "maxBeltUsed": 2,
+          "beltCapacity": 2,
+          "painted": 118,
+          "targets": 118,
+          "remaining": {
+            "ice": 0,
+            "hidden": 0,
+            "locked": 0,
+            "covered": 0
+          },
+          "stoneSplashes": 0,
+          "reveals": 0,
+          "tipsShown": [],
+          "tipDismissMs": null,
+          "consoleErrors": 0,
+          "screenshots": [
+            "0066.png",
+            "0067.png",
+            "0068.png",
+            "0069.png",
+            "0070.png",
+            "0071.png",
+            "0072.png",
+            "0073.png",
+            "0074.png",
+            "0075.png",
+            "0076.png",
+            "0077.png",
+            "0078.png",
+            "0079.png",
+            "0080.png",
+            "0081.png",
+            "0082.png",
+            "0083.png",
+            "0084.png",
+            "0085.png",
+            "0086.png",
+            "0087.png",
+            "0088.png",
+            "0089.png",
+            "0090.png",
+            "0091.png",
+            "0092.png"
+          ]
+        }
+      ],
+      "feedback": {
+        "understood": 3,
+        "perceivedDifficulty": 3,
+        "mood": "neutro",
+        "jamFairness": 4,
+        "notUnderstood": "Il nastro adesso e a destra e non ho capito perche. Non so cosa sia la chiave in alto a sinistra e i due lucchetti in basso. I secchielli con il numero della freccia e il punto esclamativo li ho evitati, ma non so cosa succeda esattamente. I pixel marroni a tenda con tre pallini non li ho capiti. Il cambio dei numeri di colonna a meta partita mi ha confuso.",
+        "wouldContinue": true,
+        "freeText": "Tanti tocchi, mi sembrava lungo. Ho fatto un giro di colonne e poi ho aspettato che i secchielli tornati si svuotassero. Vinto al primo tentativo, nessun ingorgo, anche se gli slot attesa erano pieni a un certo punto."
+      }
+    },
+    {
+      "levelId": 445,
+      "result": "vinto",
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "vinto",
+          "durationMs": 65244,
+          "timeToFirstTapMs": 5951,
+          "ticks": 768,
+          "taps": 29,
+          "offTargetTaps": 0,
+          "launches": 23,
+          "refusals": 5,
+          "blockedTaps": 0,
+          "jams": 0,
+          "extraSlotUsed": false,
+          "maxSlotsUsed": 2,
+          "slotCount": 2,
+          "maxBeltUsed": 2,
+          "beltCapacity": 2,
+          "painted": 80,
+          "targets": 80,
+          "remaining": {
+            "ice": 0,
+            "hidden": 0,
+            "locked": 0,
+            "covered": 0
+          },
+          "stoneSplashes": 0,
+          "reveals": 0,
+          "tipsShown": [],
+          "tipDismissMs": null,
+          "consoleErrors": 0,
+          "screenshots": [
+            "0094.png",
+            "0095.png",
+            "0096.png",
+            "0097.png",
+            "0098.png",
+            "0099.png",
+            "0100.png",
+            "0101.png",
+            "0102.png",
+            "0103.png",
+            "0104.png",
+            "0105.png"
+          ]
+        }
+      ],
+      "feedback": {
+        "understood": 3,
+        "perceivedDifficulty": 2,
+        "mood": "neutro",
+        "notUnderstood": "Il nastro stavolta e in alto a sinistra ed e curvo, non so cosa cambi. La chiave e i lucchetti ancora no. Il piccolo ↩ con numero sui secchielli lo ignoro. I quadratini con il ghiaccio e il numero 1 non so cosa facciano.",
+        "wouldContinue": true,
+        "freeText": "Vinto subito, nessun ingorgo. Uso sempre lo stesso trucco: tocco le colonne a rotazione e svuoto per ultimo gli slot di attesa."
+      }
+    },
+    {
+      "levelId": 446,
+      "result": "vinto",
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "vinto",
+          "durationMs": 58894,
+          "timeToFirstTapMs": 5028,
+          "ticks": 695,
+          "taps": 27,
+          "offTargetTaps": 0,
+          "launches": 20,
+          "refusals": 7,
+          "blockedTaps": 0,
+          "jams": 0,
+          "extraSlotUsed": false,
+          "maxSlotsUsed": 2,
+          "slotCount": 2,
+          "maxBeltUsed": 2,
+          "beltCapacity": 2,
+          "painted": 97,
+          "targets": 97,
+          "remaining": {
+            "ice": 0,
+            "hidden": 0,
+            "locked": 0,
+            "covered": 0
+          },
+          "stoneSplashes": 0,
+          "reveals": 0,
+          "tipsShown": [],
+          "tipDismissMs": null,
+          "consoleErrors": 0,
+          "screenshots": [
+            "0108.png",
+            "0109.png",
+            "0110.png",
+            "0111.png",
+            "0112.png",
+            "0113.png",
+            "0114.png",
+            "0115.png",
+            "0116.png",
+            "0117.png",
+            "0118.png",
+            "0119.png"
+          ]
+        }
+      ],
+      "feedback": {
+        "understood": 4,
+        "perceivedDifficulty": 2,
+        "mood": "neutro",
+        "notUnderstood": "Il ghiaccio con il numero 1 sparso sul quadro non so cosa faccia. Le freccette ↩ con numero e il punto esclamativo sui secchielli non le capisco davvero.",
+        "wouldContinue": true,
+        "freeText": "Vinto al primo tentativo, nessun ingorgo, 20 mosse. Mi sento che mi basta girare tra le colonne."
+      }
+    },
+    {
+      "levelId": 447,
+      "result": "vinto",
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "vinto",
+          "durationMs": 88804,
+          "timeToFirstTapMs": 5220,
+          "ticks": 1046,
+          "taps": 28,
+          "offTargetTaps": 0,
+          "launches": 25,
+          "refusals": 1,
+          "blockedTaps": 0,
+          "jams": 0,
+          "extraSlotUsed": false,
+          "maxSlotsUsed": 2,
+          "slotCount": 2,
+          "maxBeltUsed": 2,
+          "beltCapacity": 2,
+          "painted": 119,
+          "targets": 119,
+          "remaining": {
+            "ice": 0,
+            "hidden": 0,
+            "locked": 0,
+            "covered": 0
+          },
+          "stoneSplashes": 0,
+          "reveals": 0,
+          "tipsShown": [],
+          "tipDismissMs": null,
+          "consoleErrors": 0,
+          "screenshots": [
+            "0122.png",
+            "0123.png",
+            "0124.png",
+            "0125.png",
+            "0126.png",
+            "0127.png",
+            "0128.png",
+            "0129.png",
+            "0130.png",
+            "0131.png",
+            "0132.png",
+            "0133.png",
+            "0134.png",
+            "0135.png",
+            "0136.png",
+            "0137.png",
+            "0138.png",
+            "0139.png",
+            "0140.png"
+          ]
+        }
+      ],
+      "feedback": {
+        "understood": 3,
+        "perceivedDifficulty": 3,
+        "mood": "neutro",
+        "notUnderstood": "Il messaggio a righe sopra il quadro compariva spesso e non lo leggevo. Non capisco perche certi secchielli restano fermi con la freccia e il numero, e perche a volte il secchiello e tornato in attesa con tutti i colori. Le tende con la freccia e il marrone non le capisco. Il nastro e tornato a destra.",
+        "wouldContinue": true,
+        "freeText": "Vinto al primo tentativo senza ingorghi ma con tanti tocchi. A un certo punto gli slot erano pieni e ho avuto un po di ansia. Bel unicorno."
+      }
+    },
+    {
+      "levelId": 448,
+      "result": "vinto",
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "vinto",
+          "durationMs": 81987,
+          "timeToFirstTapMs": 4842,
+          "ticks": 965,
+          "taps": 29,
+          "offTargetTaps": 0,
+          "launches": 24,
+          "refusals": 4,
+          "blockedTaps": 0,
+          "jams": 0,
+          "extraSlotUsed": false,
+          "maxSlotsUsed": 2,
+          "slotCount": 2,
+          "maxBeltUsed": 2,
+          "beltCapacity": 2,
+          "painted": 104,
+          "targets": 104,
+          "remaining": {
+            "ice": 0,
+            "hidden": 0,
+            "locked": 0,
+            "covered": 0
+          },
+          "stoneSplashes": 0,
+          "reveals": 0,
+          "tipsShown": [],
+          "tipDismissMs": null,
+          "consoleErrors": 0,
+          "screenshots": [
+            "0142.png",
+            "0143.png",
+            "0144.png",
+            "0145.png",
+            "0146.png",
+            "0147.png",
+            "0148.png",
+            "0149.png",
+            "0150.png",
+            "0151.png",
+            "0152.png",
+            "0153.png",
+            "0154.png",
+            "0155.png",
+            "0156.png",
+            "0157.png",
+            "0158.png",
+            "0159.png"
+          ]
+        }
+      ],
+      "feedback": {
+        "understood": 3,
+        "perceivedDifficulty": 3,
+        "mood": "neutro",
+        "notUnderstood": "Perche i secchielli blu restavano in attesa senza partire? Non so a cosa servano le frecce ↩ con i numeri. Il nastro stavolta e a sinistra. Il quadratino giallo con un piccolo 1 in alto a destra non l'ho capito, dopo e sparito.",
+        "wouldContinue": true,
+        "freeText": "Vinto al primo tentativo, due volte gli slot di attesa erano pieni con i blu e ho dovuto lanciare gli altri colori prima. Mi e sembrato rischioso ma niente ingorgo."
+      }
+    },
+    {
+      "levelId": 449,
+      "result": "vinto",
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "vinto",
+          "durationMs": 124768,
+          "timeToFirstTapMs": 5072,
+          "ticks": 1423,
+          "taps": 47,
+          "offTargetTaps": 0,
+          "launches": 32,
+          "refusals": 14,
+          "blockedTaps": 0,
+          "jams": 1,
+          "extraSlotUsed": true,
+          "maxSlotsUsed": 3,
+          "slotCount": 2,
+          "maxBeltUsed": 2,
+          "beltCapacity": 2,
+          "painted": 150,
+          "targets": 150,
+          "remaining": {
+            "ice": 0,
+            "hidden": 0,
+            "locked": 0,
+            "covered": 0
+          },
+          "stoneSplashes": 0,
+          "reveals": 0,
+          "tipsShown": [],
+          "tipDismissMs": null,
+          "consoleErrors": 0,
+          "screenshots": [
+            "0163.png",
+            "0164.png",
+            "0165.png",
+            "0166.png",
+            "0167.png",
+            "0168.png",
+            "0169.png",
+            "0170.png",
+            "0171.png",
+            "0172.png",
+            "0173.png",
+            "0174.png",
+            "0175.png",
+            "0176.png",
+            "0177.png",
+            "0178.png",
+            "0179.png",
+            "0180.png",
+            "0181.png",
+            "0182.png",
+            "0183.png",
+            "0184.png",
+            "0185.png",
+            "0186.png",
+            "0187.png",
+            "0188.png"
+          ]
+        }
+      ],
+      "feedback": {
+        "understood": 3,
+        "perceivedDifficulty": 4,
+        "mood": "frustrato",
+        "jamFairness": 3,
+        "notUnderstood": "La chiave e i due lucchetti al centro. I pallini colorati sui triangoli dei pixel. Perche i secchielli con la freccia ↩ restavano nello slot senza poter partire. Non ho capito quando il +1 slot si poteva usare, ho solo visto un bottone grande e l'ho premuto.",
+        "wouldContinue": true,
+        "freeText": "Ingorgo quasi alla fine: gli slot d attesa erano pieni di secchielli che non partivano e mancavano 6 pixel. Ho premuto +1 slot e continua e poi ho vinto. Mi e sembrato ingiusto-ish: due secchielli con numero basso hanno occupato gli slot per tutto il tempo."
+      }
+    },
+    {
+      "levelId": 450,
+      "result": "vinto",
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "vinto",
+          "durationMs": 159107,
+          "timeToFirstTapMs": 5083,
+          "ticks": 1820,
+          "taps": 42,
+          "offTargetTaps": 0,
+          "launches": 29,
+          "refusals": 7,
+          "blockedTaps": 3,
+          "jams": 1,
+          "extraSlotUsed": true,
+          "maxSlotsUsed": 3,
+          "slotCount": 2,
+          "maxBeltUsed": 2,
+          "beltCapacity": 2,
+          "painted": 151,
+          "targets": 151,
+          "remaining": {
+            "ice": 0,
+            "hidden": 0,
+            "locked": 0,
+            "covered": 0
+          },
+          "stoneSplashes": 0,
+          "reveals": 0,
+          "tipsShown": [],
+          "tipDismissMs": null,
+          "consoleErrors": 0,
+          "screenshots": [
+            "0192.png",
+            "0193.png",
+            "0194.png",
+            "0195.png",
+            "0196.png",
+            "0197.png",
+            "0198.png",
+            "0199.png",
+            "0200.png",
+            "0201.png",
+            "0202.png",
+            "0203.png",
+            "0204.png",
+            "0205.png",
+            "0206.png",
+            "0207.png",
+            "0208.png",
+            "0209.png",
+            "0210.png",
+            "0211.png",
+            "0212.png",
+            "0213.png",
+            "0214.png",
+            "0215.png",
+            "0216.png",
+            "0217.png",
+            "0218.png",
+            "0219.png",
+            "0220.png",
+            "0221.png",
+            "0222.png",
+            "0223.png",
+            "0224.png",
+            "0225.png"
+          ]
+        }
+      ],
+      "feedback": {
+        "understood": 3,
+        "perceivedDifficulty": 4,
+        "mood": "annoiato",
+        "jamFairness": 3,
+        "notUnderstood": "Il livello boss: non ho letto la riga. Chiave e lucchetti ancora no. Perche i secchielli con le frecce restavano in attesa. Il riquadro finale con i tre secchielli con orbita e il bottone Usalo subito: non so cosa sia lo stile dei secchielli.",
+        "wouldContinue": true,
+        "freeText": "Boss lungo, tantissimi tocchi, mi sono un po annoiato. Ingorgo di nuovo vicino alla fine, mancavano 3 pixel (per un pelo). Ho usato il +1 slot e ho vinto. Il +1 slot mi ha salvato, senza sarei ripartito da capo."
+      }
+    }
+  ],
+  "session": {
+    "telemetry": {
+      "durationMs": 1161447,
+      "actions": 336,
+      "screens": {
+        "menu": 2,
+        "play": 11
+      },
+      "languageChanges": 0,
+      "uncaughtErrors": [],
+      "stuckScreens": []
+    },
+    "feedback": {
+      "fun": 3,
+      "wouldReturn": 3,
+      "stoppedBecause": "Ho finito il pacchetto di dieci livelli e il boss mi ha stancato un po, tutti quei tocchi.",
+      "bestMoment": "Quando il disegno si completa e compare Capolavoro con il pixel art, soprattutto la luna e l orsetto.",
+      "worstMoment": "L ingorgo del castello e del boss, con gli slot d attesa pieni di secchielli che non partivano e non capivo perche.",
+      "freeText": "Non ho mai letto le schede. Ho giocato a tentativi toccando le colonne a rotazione. I simboli freccia con numero, chiave, lucchetti, ghiaccio, tende e nastro che cambia posto non li ho mai capiti, ma ho vinto lo stesso. Il +1 slot e utile."
+    }
+  },
+  "bugs": []
+}
