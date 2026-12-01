@@ -41,12 +41,16 @@ import { PAINT, SYMBOL, THEME, css } from '../theme';
 import { drawChangeIcon } from '../changeIcon';
 import { drawSkin } from '../skins';
 import { drawTipArt, hasSharedArt } from '../tipArt';
+import { LEGEND_ICON, drawLegendIcon } from '../legendArt';
+import { legendKeys, legendRows, type LegendId } from '../../core/legend';
 import { brownPixel, button, drawDashed, drawDashedDrop, drawDrop, dropText, drawFilm, drawIce, drawTunnel, drawStone, iceCounter, keyIcon, label, lockIcon, onTap, progressBar, screenBackground } from '../ui';
 
 const TICK_MS = 85;
 const BELT_JAR = 54;
 /** Height of the leftover drop on a bucket (#293): ~24 px on a 360 px phone, with room for a two-digit number. */
 const DROP_H = 50;
+/** The legend button in the header, between ◀ and the title (#293, #288). */
+const LEGEND_BUTTON = { x: 168, y: 64 };
 /** How long a refused tap shakes its column and highlights the belt indicator. */
 const REFUSE_MS = 450;
 /** How long the pixels that block a refused waiting bucket stay circled (#146). */
@@ -78,6 +82,8 @@ export class PlayScene extends Phaser.Scene {
   private urgent: UrgentMark | null = null;
   /** Key-to-padlock threads drawn this frame (#288). */
   private threads = 0;
+  /** The legend sheet while open (#293, #288): it pauses the game like a tip card. */
+  private legend: { card: Phaser.GameObjects.Container; rows: LegendId[]; others: LegendId[]; close: { x: number; y: number } } | null = null;
   /** The way out of the jam a "!" warns about (#182), cached per belt tick; and what the subtitle showed before it. */
   private escape: { key: string; e: JamEscape | null } | null = null;
   private subtitleBefore: { text: string; size: number; color: string } | null = null;
@@ -185,6 +191,7 @@ export class PlayScene extends Phaser.Scene {
     this.subtitleBefore = null;
     this.guideLayer = null;
     this.tip = null;
+    this.legend = null;
     this.banner = null;
     this.tipOkY = 0;
     this.tipBox = { y: 0, h: 0 };
@@ -236,6 +243,8 @@ export class PlayScene extends Phaser.Scene {
       sfx.enabled = on;
       (soundBtn.list[1] as Phaser.GameObjects.Text).setAlpha(on ? 1 : 0.3);
     }, { fill: THEME.belt, color: THEME.inkCss, name: 'sound' });
+    // The legend (#293, #288): every sign of the board in one sheet, opened any time from the header.
+    button(this, LEGEND_BUTTON.x, LEGEND_BUTTON.y, 84, 64, 'i', () => this.openLegend(), { fill: THEME.belt, color: THEME.inkCss, name: 'legend' });
 
     // Static board: belt ring and canvas paper.
     const board = this.add.graphics();
@@ -361,7 +370,7 @@ export class PlayScene extends Phaser.Scene {
 
   private tap(x: number, y: number): void {
     sfx.unlock();
-    if (this.overlay || this.tip || this.gs.status !== 'playing') return;
+    if (this.overlay || this.tip || this.legend || this.gs.status !== 'playing') return;
     // Any tap moves on from the last refusal: its circles have had their say (#176).
     if (this.blockers) {
       this.blockers = null;
@@ -478,8 +487,81 @@ export class PlayScene extends Phaser.Scene {
     this.publish();
   }
 
+  /**
+   * The legend sheet (#293, #288; sheet C of the symbols canvas): the signs this level uses as full rows (icon, name,
+   * one line), then every other sign as a small icon with its name. The game waits while it is open; ✕ closes it.
+   */
+  private openLegend(): void {
+    if (this.legend || this.tip || this.overlay || this.gs.status !== 'playing') return;
+    const all = legendRows(this.level);
+    const rows = all.filter((r) => r.here).map((r) => r.id);
+    const others = all.filter((r) => !r.here).map((r) => r.id);
+    const w = VIEW.width - 2 * THEME.space.lg;
+    const x0 = THEME.space.lg;
+    const pad = THEME.space.md;
+    const shade = screenBackground(this, THEME.ink, 0.45).setInteractive();
+    const bg = this.add.graphics();
+    const g = this.add.graphics();
+    const inner = this.add.container(0, 0, [bg, g]);
+    const card = this.add.container(0, 0, [shade, inner]).setDepth(12);
+    inner.add(label(this, x0 + pad, 56, t('legend.title'), THEME.type.md).setOrigin(0, 0.5));
+    let y = 112;
+    inner.add(label(this, x0 + pad, y, t('legend.here'), THEME.type.xs, THEME.subCss).setOrigin(0, 0.5));
+    y += 28;
+    const iconX = x0 + pad + LEGEND_ICON / 2;
+    const textX = iconX + LEGEND_ICON / 2 + THEME.space.sm;
+    for (const id of rows) {
+      const keys = legendKeys(id);
+      const title = label(this, textX, y, t(keys.title), THEME.type.sm).setOrigin(0, 0).setAlign('left');
+      const body = label(this, textX, y + title.height + 2, t(keys.body), THEME.type.xs, THEME.subCss, false).setOrigin(0, 0).setAlign('left')
+        .setWordWrapWidth(x0 + w - pad - textX);
+      const h = Math.max(LEGEND_ICON + 8, title.height + 2 + body.height + 12);
+      drawLegendIcon(this, g, (o) => inner.add(o), id, iconX, y + Math.min(h, LEGEND_ICON + 8) / 2);
+      inner.add([title, body]);
+      y += h;
+    }
+    if (others.length > 0) {
+      g.lineStyle(2, THEME.beltDark, 1);
+      g.lineBetween(x0 + pad, y + 8, x0 + w - pad, y + 8);
+      y += 24;
+      const cols = 3;
+      const cellW = (w - 2 * pad) / cols;
+      for (let i = 0; i < others.length; i += cols) {
+        let rowH = 0;
+        others.slice(i, i + cols).forEach((id, k) => {
+          const cx = x0 + pad + cellW * (k + 0.5);
+          drawLegendIcon(this, g, (o) => inner.add(o), id, cx, y + LEGEND_ICON / 2);
+          const name = label(this, cx, y + LEGEND_ICON + 6, t(legendKeys(id).title), THEME.type.xs, THEME.subCss, false).setOrigin(0.5, 0)
+            .setWordWrapWidth(cellW - 8);
+          inner.add(name);
+          rowH = Math.max(rowH, LEGEND_ICON + 6 + name.height + 16);
+        });
+        y += rowH;
+      }
+    }
+    const h = y + pad;
+    bg.fillStyle(THEME.bg, 1);
+    bg.fillRoundedRect(x0, 0, w, h, THEME.radius.panel);
+    // On a short screen the sheet shrinks to fit, centred; the ✕ keeps a full-size touch target.
+    const room = this.scale.height - 2 * THEME.space.sm;
+    const scale = Math.min(1, room / h);
+    const top = Math.max(THEME.space.sm, (this.scale.height - h * scale) / 2);
+    const closeLocal = { x: x0 + w - pad - 30, y: 56 };
+    const close = () => {
+      card.destroy();
+      this.legend = null;
+      this.publish();
+    };
+    inner.add(button(this, closeLocal.x, closeLocal.y, 72, 64, '✕', close, { fill: THEME.belt, color: THEME.inkCss, name: 'legend-close', minTouch: tipMinTouch(scale) }));
+    inner.setScale(scale);
+    inner.x = (VIEW.width / 2) * (1 - scale);
+    inner.y = top;
+    this.legend = { card, rows, others, close: { x: inner.x + closeLocal.x * scale, y: top + closeLocal.y * scale } };
+    this.publish();
+  }
+
   private showTip(id: CardTip): void {
-    if (this.tip || tipSeen(id) || this.gs.status !== 'playing') return;
+    if (this.legend || this.tip || tipSeen(id) || this.gs.status !== 'playing') return;
     // The card is drawn in its own coordinates (top = 0), sized to its content, then docked just below the belt so the
     // belt and the slots it talks about stay in view (#177).
     const w = 600;
@@ -643,7 +725,7 @@ export class PlayScene extends Phaser.Scene {
   }
 
   update(_time: number, delta: number): void {
-    if (this.gs.status === 'playing' && !this.tip) {
+    if (this.gs.status === 'playing' && !this.tip && !this.legend) {
       this.acc += Math.min(delta, 250);
       while (this.acc >= TICK_MS && this.gs.status === 'playing') {
         this.acc -= TICK_MS;
@@ -1595,6 +1677,9 @@ export class PlayScene extends Phaser.Scene {
       hintMove: this.hintMove,
       hintShown: this.hintLayer !== null,
       tip: this.tip?.id ?? null,
+      // The legend sheet (#293, #288): where its button is, and while open the rows shown and where its ✕ is.
+      legendButton: LEGEND_BUTTON,
+      legend: this.legend ? { rows: this.legend.rows, others: this.legend.others, close: this.legend.close } : null,
       moves: this.moves,
       tipButton: { x: VIEW.width / 2, y: this.tipOkY },
       // The tip card's vertical extent and the belt it docks under (#177).

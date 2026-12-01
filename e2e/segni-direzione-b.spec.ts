@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { LAST_LEVEL, checkOnScreen, mix, play, tapLevel, waitScene, waitSim } from './helpers';
+import { LAST_LEVEL, checkOnScreen, mix, play, tap, tapLevel, waitScene, waitSim } from './helpers';
 
 /**
  * Direction B of the symbols canvas (#293, #288): signs you see instead of labels you read. With EVIDENCE set, each step
@@ -7,6 +7,7 @@ import { LAST_LEVEL, checkOnScreen, mix, play, tapLevel, waitScene, waitSim } fr
  * - #293: a paint drop with the number replaces "↩N"; a dashed drop pulsing in the last free slot replaces "↩N!".
  * - #288: a dashed thread ties the keys to their padlocks; tabs replace "+N" under a column; a strip of belt and one
  *   bucket outline per place replace "BELT 0/2".
+ * - The legend: a header button opens a sheet with every sign; the game waits while it is open.
  */
 const KEY = 'mix-and-splash/progress/v1';
 const ALL_TIPS = ['guide', 'mixing', 'blocked', 'slots', 'ice', 'hidden', 'belt', 'brown', 'stone', 'queue', 'leftover', 'film', 'tunnel', 'lock'];
@@ -96,6 +97,27 @@ for (const size of [{ width: 360, height: 640 }, { width: 412, height: 915 }]) {
         expect(belt.w).toBeGreaterThan(0);
         await checkOnScreen(page, `tabs ${tag}`);
         await shot(page, '04-linguette-e-nastro');
+      });
+
+      test(`the legend button opens every sign, this level's first, and the game waits under it (${tag})`, async ({ page }) => {
+        test.setTimeout(120_000);
+        await start(page, language, 201, { unlocked: 201, completed: range(1, 200) });
+        const button = await mix<{ x: number; y: number }>(page, 'legendButton');
+        await tap(page, button.x, button.y);
+        await page.waitForFunction(() => (window as unknown as { __mix: { legend: unknown } }).__mix.legend !== null);
+        const legend = await mix<{ rows: string[]; others: string[]; close: { x: number; y: number } }>(page, 'legend');
+        expect(legend.rows).toEqual(expect.arrayContaining(['drop', 'urgent', 'belt', 'key', 'lock', 'pattern']));
+        expect([...legend.rows, ...legend.others]).toHaveLength(13);
+        await checkOnScreen(page, `legend ${tag}`);
+        await shot(page, '05-legenda');
+        // A tap on a column while the sheet is open launches nothing.
+        const columns = await mix<{ x: number; y: number; w: number; h: number }[]>(page, 'columns');
+        await tap(page, columns[0]!.x + columns[0]!.w / 2, columns[0]!.y + 40);
+        expect(await mix<number>(page, 'moves')).toBe(0);
+        await tap(page, legend.close.x, legend.close.y);
+        await page.waitForFunction(() => (window as unknown as { __mix: { legend: unknown } }).__mix.legend === null);
+        await play(page, [{ from: 'column', index: 0 }]);
+        expect(await mix<number>(page, 'moves')).toBe(1);
       });
     }
   });

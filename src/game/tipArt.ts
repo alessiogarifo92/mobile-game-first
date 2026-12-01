@@ -1,6 +1,6 @@
-import { queueTabs } from '../core/marks';
 import Phaser from 'phaser';
 import { BLUE, RED, YELLOW } from '../core/colors';
+import { queueTabs } from '../core/marks';
 import type { CardTip } from '../core/onboarding';
 import { PAINT, THEME, css } from './theme';
 import { drawDashedDrop, drawDrop, drawFilm, drawIce, drawStone, drawTunnel, dropText, iceCounter, label } from './ui';
