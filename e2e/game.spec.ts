@@ -260,9 +260,11 @@ test.describe('full belt on a 360x640 phone', () => {
     const columns = await mix<Rect[]>(page, 'columns');
     expect(columns.length).toBeGreaterThan(capacity);
 
-    // The indicator sits on the "waiting" row without touching its label.
+    // The indicator (#288: a strip of belt and two bucket outlines, no "BELT 0/2") sits on the "waiting" row without
+    // touching its label.
     const texts = (await page.evaluate(() => window.__mixBounds!())).filter((o) => o.type === 'Text');
-    const belt = texts.find((o) => o.text === 'BELT 0/2')!;
+    expect(texts.some((o) => /^BELT /.test(o.text ?? ''))).toBe(false);
+    const belt = await mix<Rect>(page, 'beltMarks');
     const waiting = texts.find((o) => o.text === 'WAITING')!;
     expect(belt).toBeTruthy();
     expect(belt.x + belt.w).toBeLessThan(waiting.x);

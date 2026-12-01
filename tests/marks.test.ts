@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { dashSegments, dropLabelY, dropOutline, marchOffset, pulseAlpha, quadCurve, threadPath } from '../src/core/marks';
+import { MAX_TABS, beltLoadMarks, dashSegments, dropLabelY, dropOutline, keyThreads, marchOffset, pulseAlpha, quadCurve, queueTabs, threadPath } from '../src/core/marks';
+import { applyHit, createBoard } from '../src/core/rules';
+import { BLUE, RED, level } from './helpers';
 import type { Point } from '../src/core/brownPixel';
 
 const length = (pts: readonly Point[]) => pts.slice(1).reduce((sum, p, i) => sum + Math.hypot(p[0] - pts[i]![0], p[1] - pts[i]![1]), 0);
@@ -138,5 +140,96 @@ describe('pulseAlpha and marchOffset (reduced motion)', () => {
   it('walks the dashes forward over time otherwise', () => {
     expect(marchOffset(0, false)).toBeCloseTo(0, 9);
     expect(marchOffset(1000, false)).toBe(-20);
+  });
+});
+
+describe('keyThreads (#288)', () => {
+  it('ties every closed padlock to the nearest key still pending, the lower cell on a tie', () => {
+    // Keys at 0 and 4; the padlock at 2 is 2 from each (tie: the lower cell), the one at 5 is next to the key at 4.
+    const l = level(['RRBRRB'], [[[RED, 4]], [[BLUE, 2]]], { overlay: ['k.l.kl'] });
+    expect(keyThreads(l, createBoard(l))).toEqual([{ key: 0, lock: 2 }, { key: 4, lock: 5 }]);
+  });
+
+  it('a done key no longer pulls threads, and none are left once the padlocks open', () => {
+    const l = level(['RRB'], [[[RED, 2]], [[BLUE, 1]]], { overlay: ['k.l'] });
+    const b = createBoard(l);
+    expect(keyThreads(l, b)).toEqual([{ key: 0, lock: 2 }]);
+    applyHit(l, b, 0, RED);
+    expect(b.locked[2]).toBe(false);
+    expect(keyThreads(l, b)).toEqual([]);
+  });
+
+  it('nothing on a level with no keys', () => {
+    const l = level(['RB'], [[[RED, 1]], [[BLUE, 1]]]);
+    expect(keyThreads(l, createBoard(l))).toEqual([]);
+  });
+
+  it('measures distance on the grid, not along the row', () => {
+    // 3 wide: key at 0 (0,0) and at 5 (2,1); the padlock at 4 (1,1) is 1 from the key at 5, about 1.4 from the key at 0.
+    const l = level(['RRB', 'RBR'], [[[RED, 4]], [[BLUE, 2]]], { overlay: ['k..', '.lk'] });
+    expect(keyThreads(l, createBoard(l))).toEqual([{ key: 5, lock: 4 }]);
+  });
+});
+
+describe('queueTabs (#288)', () => {
+  it('one tab per hidden bucket, none when nothing hides', () => {
+    expect(queueTabs(0)).toEqual([]);
+    expect(queueTabs(-3)).toEqual([]);
+    expect(queueTabs(1)).toEqual([{ x: -36, y: 0, w: 72, h: 8 }]);
+    for (let n = 1; n <= MAX_TABS; n++) expect(queueTabs(n)).toHaveLength(n);
+    expect(queueTabs(20)).toHaveLength(MAX_TABS);
+    expect(queueTabs(2.7)).toHaveLength(2);
+  });
+
+  it('up to four stack in one column, centred and never overlapping', () => {
+    const tabs = queueTabs(4);
+    expect(tabs.map((t) => t.y)).toEqual([0, 12, 24, 36]);
+    for (const t of tabs) expect(t.x + t.w / 2).toBe(0);
+  });
+
+  it('from five on, two stacks side by side, the left one taller, both inside the width and never more than 4 rows', () => {
+    for (let n = 5; n <= MAX_TABS; n++) {
+      const tabs = queueTabs(n);
+      const left = tabs.filter((t) => t.x < 0);
+      const right = tabs.filter((t) => t.x > 0);
+      expect(left).toHaveLength(Math.ceil(n / 2));
+      expect(right).toHaveLength(Math.floor(n / 2));
+      for (const t of tabs) {
+        expect(t.x).toBeGreaterThanOrEqual(-36);
+        expect(t.x + t.w).toBeLessThanOrEqual(36);
+        expect(t.y).toBeLessThanOrEqual(36);
+      }
+      // The two stacks keep a gap between them.
+      expect(right[0]!.x - (left[0]!.x + left[0]!.w)).toBe(8);
+    }
+  });
+});
+
+describe('beltLoadMarks (#288)', () => {
+  it('a belt strip, then one place per bucket the belt holds, the taken ones first', () => {
+    const m = beltLoadMarks(10, 100, 1, 2);
+    expect(m.belt).toEqual({ x: 10, y: 91, w: 52, h: 18 });
+    expect(m.places).toEqual([
+      { x: 74, y: 85, w: 30, h: 30, taken: true },
+      { x: 112, y: 85, w: 30, h: 30, taken: false },
+    ]);
+    expect(m.right).toBe(142);
+  });
+
+  it('clamps the load to the capacity and never goes negative', () => {
+    expect(beltLoadMarks(0, 0, 9, 3).places.every((p) => p.taken)).toBe(true);
+    expect(beltLoadMarks(0, 0, -1, 3).places.some((p) => p.taken)).toBe(false);
+  });
+
+  it('with no capacity, only the strip', () => {
+    const m = beltLoadMarks(0, 0, 0, 0);
+    expect(m.places).toEqual([]);
+    expect(m.right).toBe(52);
+  });
+
+  it('places never overlap and the largest belt of the levels (5) ends well before the middle of the screen', () => {
+    const m = beltLoadMarks(24, 0, 2, 5);
+    m.places.slice(1).forEach((p, i) => expect(p.x).toBeGreaterThan(m.places[i]!.x + m.places[i]!.w));
+    expect(m.right).toBeLessThan(300);
   });
 });

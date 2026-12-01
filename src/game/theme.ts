@@ -13,6 +13,8 @@ export const THEME = {
   ink: 0x2b2d42,
   inkCss: '#2B2D42',
   subCss: '#66637A',
+  /** The same grey as a number, for shapes: the rim of the queue tabs (#288). */
+  subColor: 0x66637a,
   white: 0xffffff,
   ice: 0xcfe8f7,
   /** Ice rim and cracks (#176): white cracks on the pale cover read at 1.26:1; this blue reaches 4.2:1 on it. */

@@ -1,3 +1,4 @@
+import { queueTabs } from '../core/marks';
 import Phaser from 'phaser';
 import { BLUE, RED, YELLOW } from '../core/colors';
 import type { CardTip } from '../core/onboarding';
@@ -199,7 +200,7 @@ export function drawTipArt(
     sq(pixelX, yb, PAINT[RED]!);
     add(label(scene, cx + 90, yb, '←●', THEME.type.sm, css(PAINT[RED]!)));
   } else if (id === 'queue') {
-    // A column shows three buckets and "+2": two more wait behind them, out of sight.
+    // A column shows three buckets and two tabs under them (#288): two more wait behind them, out of sight.
     const jarAt = (bx: number, by: number, fill: number, alpha: number) => {
       g.fillStyle(fill, alpha);
       g.fillRoundedRect(bx - 22, by - 18, 44, 36, THEME.radius.jar / 2);
@@ -210,7 +211,12 @@ export function drawTipArt(
     g.fillStyle(THEME.ink, 0.06);
     g.fillRoundedRect(colX - 34, y0 + 104, 68, 140, THEME.radius.jar);
     [RED, YELLOW, BLUE].forEach((col, k) => jarAt(colX, y0 + 128 + k * 44, PAINT[col]!, k === 0 ? 1 : 0.55));
-    add(label(scene, colX, y0 + 262, '+2', THEME.type.sm, THEME.subCss));
+    for (const tab of queueTabs(2, 56, 8, 12)) {
+      g.fillStyle(THEME.beltDark, 1);
+      g.fillRoundedRect(colX + tab.x, y0 + 252 + tab.y, tab.w, tab.h, tab.h / 2);
+      g.lineStyle(2, THEME.subColor, 1);
+      g.strokeRoundedRect(colX + tab.x, y0 + 252 + tab.y, tab.w, tab.h, tab.h / 2);
+    }
     add(label(scene, cx, y0 + 190, '=', THEME.type.lg));
     jarAt(cx + 90, y0 + 190, THEME.hidden, 0.35);
     jarAt(cx + 150, y0 + 190, THEME.hidden, 0.35);

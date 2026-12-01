@@ -5,9 +5,12 @@ import { LAST_LEVEL, checkOnScreen, mix, play, tapLevel, waitScene, waitSim } fr
  * Direction B of the symbols canvas (#293, #288): signs you see instead of labels you read. With EVIDENCE set, each step
  * leaves a screenshot in docs/test-evidence/293-288-direzione-b/.
  * - #293: a paint drop with the number replaces "↩N"; a dashed drop pulsing in the last free slot replaces "↩N!".
+ * - #288: a dashed thread ties the keys to their padlocks; tabs replace "+N" under a column; a strip of belt and one
+ *   bucket outline per place replace "BELT 0/2".
  */
 const KEY = 'mix-and-splash/progress/v1';
-const ALL_TIPS = ['guide', 'mixing', 'blocked', 'slots', 'ice', 'hidden', 'belt', 'brown', 'stone', 'queue', 'leftover'];
+const ALL_TIPS = ['guide', 'mixing', 'blocked', 'slots', 'ice', 'hidden', 'belt', 'brown', 'stone', 'queue', 'leftover', 'film', 'tunnel', 'lock'];
+const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
 const evidence = process.env.EVIDENCE;
 const DIR = 'docs/test-evidence/293-288-direzione-b';
 
@@ -65,6 +68,34 @@ for (const size of [{ width: 360, height: 640 }, { width: 412, height: 915 }]) {
         }
         await checkOnScreen(page, `urgent ${tag}`);
         await shot(page, '02-goccia-urgente');
+      });
+
+      test(`#288: a dashed thread runs from the keys to each closed padlock, and goes once they open (${tag})`, async ({ page }) => {
+        test.setTimeout(120_000);
+        // Level 201, the debut of locks and keys: the map is on universe 3 once universe 2 is done.
+        await start(page, language, 201, { unlocked: 201, completed: range(1, 200) });
+        await waitSim(page, () => (window as unknown as { __mix: { keyThreads: number } }).__mix.keyThreads > 0);
+        expect(await mix<number>(page, 'keyThreads')).toBe(await mix<number>(page, 'locked'));
+        await checkOnScreen(page, `threads ${tag}`);
+        await shot(page, '03-filo-chiave-lucchetti');
+        expect(await play(page, await mix<{ from: 'column' | 'slot'; index: number }[]>(page, 'solution'))).toEqual([]);
+        await waitSim(page, () => (window as unknown as { __mix: { locked: number } }).__mix.locked === 0);
+        expect(await mix<number>(page, 'keyThreads')).toBe(0);
+      });
+
+      test(`#288: tabs count the hidden buckets, and the belt load is a picture, not "BELT 0/2" (${tag})`, async ({ page }) => {
+        test.setTimeout(120_000);
+        // Level 40: one column holds 7 buckets (4 behind the three shown), and the belt takes 2.
+        await start(page, language, 40);
+        const tabs = await mix<number[]>(page, 'tabs');
+        expect(Math.max(...tabs)).toBe(4);
+        const texts = (await page.evaluate(() => window.__mixBounds!())).filter((o) => o.type === 'Text').map((o) => o.text ?? '');
+        expect(texts.some((t) => /^\+\d/.test(t))).toBe(false);
+        expect(texts.some((t) => /^(BELT|NASTRO) /.test(t))).toBe(false);
+        const belt = await mix<{ x: number; y: number; w: number; h: number }>(page, 'beltMarks');
+        expect(belt.w).toBeGreaterThan(0);
+        await checkOnScreen(page, `tabs ${tag}`);
+        await shot(page, '04-linguette-e-nastro');
       });
     }
   });

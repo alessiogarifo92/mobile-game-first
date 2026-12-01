@@ -12,7 +12,7 @@ import type { Primary } from '../../core/colors';
 import { missingDots } from '../../core/brownPixel';
 import { comfortOffered } from '../../core/difficultyMark';
 import { escapeKey, forecastLeftover, freeSlots, jamEscape, leftoverHint, urgentMark, type JamEscape, type LeftoverForecast, type UrgentMark } from '../../core/leftover';
-import { pulseAlpha } from '../../core/marks';
+import { beltLoadMarks, keyThreads, marchOffset, pulseAlpha, queueTabs, threadPath } from '../../core/marks';
 import { PANEL_ARM_MS, PANEL_FADE_MS, jamHintKey } from '../../core/panelInput';
 import { newlyCompletedUniverse } from '../../core/universeMenu';
 import { universeLevels, universeOf } from '../../core/universes';
@@ -41,7 +41,7 @@ import { PAINT, SYMBOL, THEME, css } from '../theme';
 import { drawChangeIcon } from '../changeIcon';
 import { drawSkin } from '../skins';
 import { drawTipArt, hasSharedArt } from '../tipArt';
-import { brownPixel, button, drawDashedDrop, drawDrop, dropText, drawFilm, drawIce, drawTunnel, drawStone, iceCounter, keyIcon, label, lockIcon, onTap, progressBar, screenBackground } from '../ui';
+import { brownPixel, button, drawDashed, drawDashedDrop, drawDrop, dropText, drawFilm, drawIce, drawTunnel, drawStone, iceCounter, keyIcon, label, lockIcon, onTap, progressBar, screenBackground } from '../ui';
 
 const TICK_MS = 85;
 const BELT_JAR = 54;
@@ -52,10 +52,6 @@ const REFUSE_MS = 450;
 /** How long the pixels that block a refused waiting bucket stay circled (#146). */
 /** The blocked-lane tip waits this long after a refusal, so the circles and their colour dots are seen first (#176). */
 const BLOCKERS_TIP_MS = 1800;
-/** Belt-load pips: one per bucket the belt holds, drawn only while they fit beside the "waiting" label. */
-const PIP = 16;
-const PIP_GAP = 6;
-const MAX_PIPS = 6;
 /** Covered bucket reaching the front of its column: it turns over (squash, swap face, unsquash) in this time. */
 const REVEAL_MS = 420;
 /** Height the jam panel gains for its line of comfort on a hard level (#73): two lines of the small type. */
@@ -80,6 +76,8 @@ export class PlayScene extends Phaser.Scene {
   private hintLabels: string[] = [];
   /** The jam sign drawn this frame (#293), published for tests. */
   private urgent: UrgentMark | null = null;
+  /** Key-to-padlock threads drawn this frame (#288). */
+  private threads = 0;
   /** The way out of the jam a "!" warns about (#182), cached per belt tick; and what the subtitle showed before it. */
   private escape: { key: string; e: JamEscape | null } | null = null;
   private subtitleBefore: { text: string; size: number; color: string } | null = null;
@@ -129,7 +127,8 @@ export class PlayScene extends Phaser.Scene {
   private winText = '';
   private winHint = '';
   private rewardButton: Phaser.GameObjects.Container | null = null;
-  private beltText!: Phaser.GameObjects.Text;
+  /** Where the belt-load picture was drawn (#288), published so tests can check it stays clear of "waiting". */
+  private beltMarks: { x: number; y: number; w: number; h: number } | null = null;
   /** Last launch refused because the belt was full: the tapped column or slot shakes for a moment. */
   private refused: { column: number; slot: number; at: number; belt: boolean } | null = null;
   private refusals = 0;
@@ -253,8 +252,8 @@ export class PlayScene extends Phaser.Scene {
     board.fillRoundedRect(layout.canvas.x - 8, layout.canvas.y - 8, layout.canvas.w + 16, layout.canvas.h + 16, THEME.radius.cell * 2);
 
     label(this, VIEW.width / 2, layout.slots[0]!.y - 20, t('level.waiting'), THEME.type.xs, THEME.subCss);
-    // Belt load on the same row, at the left, under the belt entry: the number, plus pips drawn with the buckets.
-    this.beltText = label(this, THEME.space.md, layout.slots[0]!.y - 20, '', THEME.type.xs, THEME.subCss).setOrigin(0, 0.5);
+    // Belt load on the same row, at the left, under the belt entry: a strip of belt and one bucket outline per place
+    // (#288, instead of "BELT 0/2"), drawn with the buckets.
     const columnFrames = this.add.graphics();
     columnFrames.fillStyle(THEME.belt, 0.35);
     for (const c of layout.columns) columnFrames.fillRoundedRect(c.x, c.y - 6, c.w, 3 * layout.columnStep + 20, THEME.radius.jar);
@@ -895,6 +894,7 @@ export class PlayScene extends Phaser.Scene {
     const flashing = since < REFUSE_MS;
     // Decaying side-to-side shake of whatever was tapped.
     const shake = flashing ? Math.sin(since / 25) * 8 * (1 - since / REFUSE_MS) : 0;
+    this.drawKeyThreads();
     this.drawBeltLoad(flashing && !!this.refused?.belt);
     this.drawBlockers();
     gs.slots.forEach((s, i) => {
@@ -909,8 +909,14 @@ export class PlayScene extends Phaser.Scene {
         const face = this.columnFace(s, k);
         this.jar(r.x + r.w / 2 + dx, r.y + layout.jar / 2 + 6 + k * layout.columnStep, k === 0 ? layout.jar : layout.jar - 14, s, k === 0 ? 1 : 0.55, face.covered, face.squash);
       });
-      if (queue.length > COLUMN_SHOWN) {
-        this.text(r.x + r.w / 2, r.y + COLUMN_SHOWN * layout.columnStep + 36, `+${queue.length - COLUMN_SHOWN}`, THEME.type.sm, THEME.subCss);
+      // One tab per bucket hidden behind the three shown (#288, instead of "+N"): counted, not read.
+      const top = r.y + COLUMN_SHOWN * layout.columnStep - 2;
+      for (const tab of queueTabs(queue.length - COLUMN_SHOWN)) {
+        const g = this.dynamic;
+        g.fillStyle(THEME.beltDark, 1);
+        g.fillRoundedRect(r.x + r.w / 2 + tab.x + dx, top + tab.y, tab.w, tab.h, tab.h / 2);
+        g.lineStyle(2, THEME.subColor, 1);
+        g.strokeRoundedRect(r.x + r.w / 2 + tab.x + dx, top + tab.y, tab.w, tab.h, tab.h / 2);
       }
     });
 
@@ -1084,28 +1090,57 @@ export class PlayScene extends Phaser.Scene {
     });
   }
 
-  /** "BELT 1/2" and one pip per place, filled when taken; darker when full or just refused a tap. */
+  /**
+   * The belt load as a picture (#288): a strip of belt, then one bucket outline per place, filled when taken; darker
+   * and a little larger when the belt is full or has just refused a tap.
+   */
   private drawBeltLoad(flashing: boolean): void {
     const { used, capacity } = beltLoad(this.gs);
     const full = used >= capacity;
-    const value = t('play.belt', { used, capacity });
-    const color = full || flashing ? THEME.inkCss : THEME.subCss;
-    if (this.beltText.text !== value) this.beltText.setText(value);
-    if (this.beltText.style.color !== color) this.beltText.setColor(color);
-    if (capacity > MAX_PIPS) return;
-    const g = this.dynamic;
-    const x0 = this.beltText.x + this.beltText.width + THEME.space.sm;
-    const y = this.beltText.y - PIP / 2;
+    const strong = full || flashing;
     const grow = flashing ? 3 : 0;
-    for (let i = 0; i < capacity; i++) {
-      const x = x0 + i * (PIP + PIP_GAP) - grow / 2;
-      if (i < used) {
+    const m = beltLoadMarks(THEME.space.md, this.layout.slots[0]!.y - 20, used, capacity);
+    const g = this.dynamic;
+    g.fillStyle(THEME.belt, 1);
+    g.fillRoundedRect(m.belt.x, m.belt.y, m.belt.w, m.belt.h, m.belt.h / 2);
+    g.lineStyle(2, THEME.beltDark, 1);
+    for (let k = 1; k < 5; k++) g.lineBetween(m.belt.x + (k * m.belt.w) / 5, m.belt.y + 3, m.belt.x + (k * m.belt.w) / 5, m.belt.y + m.belt.h - 3);
+    g.lineStyle(2, THEME.ink, strong ? 1 : 0.6);
+    g.strokeRoundedRect(m.belt.x, m.belt.y, m.belt.w, m.belt.h, m.belt.h / 2);
+    for (const p of m.places) {
+      const x = p.x - grow / 2;
+      const y = p.y - grow / 2;
+      const w = p.w + grow;
+      if (p.taken) {
         g.fillStyle(THEME.ink, full ? 1 : 0.6);
-        g.fillRoundedRect(x, y - grow / 2, PIP + grow, PIP + grow, 4);
+        g.fillRoundedRect(x, y, w, w, 6);
       } else {
-        g.lineStyle(2, THEME.ink, 0.4);
-        g.strokeRoundedRect(x, y - grow / 2, PIP + grow, PIP + grow, 4);
+        const r = 6;
+        drawDashed(g, [[x + r, y], [x + w - r, y], [x + w, y + r], [x + w, y + w - r], [x + w - r, y + w], [x + r, y + w], [x, y + w - r], [x, y + r]], 5, 4, THEME.ink, 2, strong ? 0.9 : 0.5, 0, true);
       }
+    }
+    this.beltMarks = { x: m.belt.x, y: m.places[0]?.y ?? m.belt.y, w: m.right - m.belt.x, h: Math.max(m.belt.h, m.places[0]?.h ?? 0) };
+  }
+
+  /**
+   * Threads from the keys to their padlocks (#288): a gold line with ink dashes walking from the key to each padlock
+   * still closed, so "this opens that" is seen, not read. Still with reduced motion; gone once the padlocks open.
+   */
+  private drawKeyThreads(): void {
+    const threads = keyThreads(this.level, this.gs);
+    this.threads = threads.length;
+    if (threads.length === 0) return;
+    const g = this.dynamic;
+    const centre = (i: number): [number, number] => {
+      const r = cellRect(this.layout, this.level.width, i);
+      return [r.x + r.w / 2, r.y + r.h / 2];
+    };
+    const offset = marchOffset(this.time.now, this.reducedMotion);
+    for (const { key, lock } of threads) {
+      const path = threadPath(centre(key), centre(lock));
+      g.lineStyle(7, THEME.gold, 0.9);
+      g.strokePoints(path.map(([x, y]) => new Phaser.Math.Vector2(x, y)), false);
+      drawDashed(g, path, 6, 7, THEME.ink, 3, 1, offset);
     }
   }
 
@@ -1505,6 +1540,11 @@ export class PlayScene extends Phaser.Scene {
       skin: getProgress().skin,
       beltBusy: gs.belt.length + gs.pending.length > 0,
       belt: beltLoad(gs),
+      // The belt-load picture (#288) and the key threads drawn (#288).
+      beltMarks: this.beltMarks,
+      keyThreads: this.threads,
+      // Tabs under each column (#288): one per bucket hidden behind the three shown.
+      tabs: gs.queues.map((q) => queueTabs(q.length - COLUMN_SHOWN).length),
       // #77: the difficulty-change banner while it is open (what it says, the kinds it covers, its box), else null.
       banner: this.banner && { fact: this.banner.fact, why: this.banner.why, kinds: this.banner.changes.map((c) => c.kind), y: this.banner.y, h: this.banner.h },
       refusals: this.refusals,

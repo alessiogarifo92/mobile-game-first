@@ -1,4 +1,6 @@
 import type { Point } from './brownPixel';
+import type { Level } from './level';
+import { cellDone, type Board } from './rules';
 
 /**
  * Geometry of the signs drawn on the board instead of words (#293, #288, direction B of the symbols canvas): the paint
@@ -118,4 +120,70 @@ export function pulseAlpha(ms: number, reduced: boolean, periodMs = 1100): numbe
  */
 export function marchOffset(ms: number, reduced: boolean, speed = 0.02): number {
   return reduced ? 0 : -ms * speed;
+}
+
+/**
+ * Which key each padlock is tied to by a thread (#288): every padlock still closed gets one thread, from the nearest key
+ * not yet done (grid distance, then the lower cell index), since all the keys open all the padlocks together and one
+ * thread per padlock says it without a web of lines. Nothing once the keys are done or the padlocks open.
+ */
+export function keyThreads(level: Level, board: Board): { key: number; lock: number }[] {
+  const keys = level.keys.flatMap((k, i) => (k && !cellDone(level, board, i) ? [i] : []));
+  if (keys.length === 0) return [];
+  const at = (i: number): Point => [i % level.width, Math.floor(i / level.width)];
+  const out: { key: number; lock: number }[] = [];
+  board.locked.forEach((locked, lock) => {
+    if (!locked) return;
+    const [lx, ly] = at(lock);
+    let best = keys[0]!;
+    let bestD = Infinity;
+    for (const k of keys) {
+      const [kx, ky] = at(k);
+      const d = Math.hypot(kx - lx, ky - ly);
+      if (d < bestD) {
+        best = k;
+        bestD = d;
+      }
+    }
+    out.push({ key: best, lock });
+  });
+  return out;
+}
+
+/** Most tabs drawn under a column; the levels never hide more than 7 buckets behind the three shown. */
+export const MAX_TABS = 8;
+
+/**
+ * Tabs that stand for the buckets hidden under a column (#288, instead of "+N"): one per bucket, counted, not read.
+ * Up to 4 in one stack `w` wide; from 5 on, two stacks side by side (left one taller), so 8 fit in four rows under the
+ * column. Rects are relative to the top centre of the space under the column; `pitch` is the row step.
+ */
+export function queueTabs(hidden: number, w = 72, h = 8, pitch = 12, gap = 8): { x: number; y: number; w: number; h: number }[] {
+  const n = Math.max(0, Math.min(MAX_TABS, Math.floor(hidden)));
+  if (n <= 4) return Array.from({ length: n }, (_, i) => ({ x: -w / 2, y: i * pitch, w, h }));
+  const half = (w - gap) / 2;
+  const left = Math.ceil(n / 2);
+  return Array.from({ length: n }, (_, i) => {
+    const col = i < left ? 0 : 1;
+    const row = col === 0 ? i : i - left;
+    return { x: col === 0 ? -w / 2 : gap / 2, y: row * pitch, w: half, h };
+  });
+}
+
+/**
+ * The belt load as a picture (#288, instead of "BELT 0/2"): a strip of belt, then one bucket outline per place on the
+ * belt, solid when taken. Rects start at x and are centred on y; `used` beyond the capacity is clamped.
+ */
+export function beltLoadMarks(x: number, y: number, used: number, capacity: number, size = 30, gap = 8, beltW = 52): {
+  belt: { x: number; y: number; w: number; h: number };
+  places: { x: number; y: number; w: number; h: number; taken: boolean }[];
+  right: number;
+} {
+  const belt = { x, y: y - 9, w: beltW, h: 18 };
+  const cap = Math.max(0, Math.floor(capacity));
+  const taken = Math.max(0, Math.min(cap, Math.floor(used)));
+  const x0 = x + beltW + 12;
+  const places = Array.from({ length: cap }, (_, i) => ({ x: x0 + i * (size + gap), y: y - size / 2, w: size, h: size, taken: i < taken }));
+  const right = cap > 0 ? x0 + cap * (size + gap) - gap : x + beltW;
+  return { belt, places, right };
 }
