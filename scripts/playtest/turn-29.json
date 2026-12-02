@@ -1,0 +1,10 @@
+{
+  "turn": 29,
+  "tag": "playtest-u5-6",
+  "variant": "normale",
+  "agents": [
+    { "agentId": "A04", "profileId": "P04", "viewport": "360x640", "language": "en", "packs": ["S42"], "maxAttempts": 4 },
+    { "agentId": "A10", "profileId": "P10", "viewport": "412x915", "language": "it", "packs": ["S46"], "maxAttempts": 4 },
+    { "agentId": "A07", "profileId": "P07", "viewport": "412x915", "language": "it", "packs": ["S48"], "maxAttempts": 5 }
+  ]
+}
