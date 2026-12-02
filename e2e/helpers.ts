@@ -165,6 +165,35 @@ export function jamSequence(def: LevelDef): Move[] | null {
   return search(createBoard(level), level.columns.map(() => 0), 0, []);
 }
 
+/**
+ * #299: column launches that jam, then (after "+1 slot" moves the jammed bucket into an extra slot) jam again in the same
+ * attempt. `first` ends in the first jam, `second` in the jam with "+1 slot" already used. Found offline with the core rules.
+ */
+export function jamTwiceSequence(def: LevelDef): { first: Move[]; second: Move[] } | null {
+  const level = parseLevel(def);
+  const lanes = buildLanes(level.width, level.height);
+  const search = (board: Board, heads: number[], slots: number, path: Move[], split: number | null): { first: Move[]; second: Move[] } | null => {
+    for (let c = 0; c < level.columns.length; c++) {
+      const s = level.columns[c]![heads[c]!];
+      if (!s) continue;
+      const next = cloneBoard(board);
+      const left = runLoop(level, lanes, next, s.color, s.ammo);
+      const move: Move = { from: 'column', index: c };
+      const h = heads.slice();
+      h[c]! += 1;
+      const jams = left > 0 && slots >= level.slots + (split === null ? 0 : 1);
+      if (jams && split !== null) return { first: path.slice(0, split), second: [...path.slice(split), move] };
+      // First jam: "+1 slot" puts the jammed bucket into the new slot, so the slots stay full.
+      const found = jams
+        ? search(next, h, slots + 1, [...path, move], path.length + 1)
+        : search(next, h, slots + (left > 0 ? 1 : 0), [...path, move], split);
+      if (found) return found;
+    }
+    return null;
+  };
+  return search(createBoard(level), level.columns.map(() => 0), 0, [], null);
+}
+
 /** Nothing visible (text, shape, tap zone) is drawn outside the screen; `minDepth` skips what lies under a fixed bar. */
 export async function checkOnScreen(page: Page, label: string, opts: { minDepth?: number } = {}) {
   const [objects, screen, scrollY] = await Promise.all([

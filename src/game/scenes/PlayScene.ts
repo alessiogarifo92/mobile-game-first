@@ -11,6 +11,7 @@ import { blockExample, blockerAlpha, blockerSignature, refuseSlotLaunch, unlockC
 import type { Primary } from '../../core/colors';
 import { missingDots } from '../../core/brownPixel';
 import { comfortOffered } from '../../core/difficultyMark';
+import { JAM_BUTTON, JAM_CANVAS, jamPanelLayout, jamPanelTop, type JamPanelLayout } from '../../core/jamPanel';
 import { escapeKey, forecastLeftover, freeSlots, jamEscape, leftoverHint, urgentMark, type JamEscape, type LeftoverForecast, type UrgentMark } from '../../core/leftover';
 import { beltLoadMarks, keyThreads, marchOffset, pulseAlpha, queueTabs, threadPath } from '../../core/marks';
 import { PANEL_ARM_MS, PANEL_FADE_MS, jamHintKey } from '../../core/panelInput';
@@ -58,10 +59,6 @@ const REFUSE_MS = 450;
 const BLOCKERS_TIP_MS = 1800;
 /** Covered bucket reaching the front of its column: it turns over (squash, swap face, unsquash) in this time. */
 const REVEAL_MS = 420;
-/** Height the jam panel gains for its line of comfort on a hard level (#73): two lines of the small type. */
-const JAM_COMFORT = 64;
-/** Side of the jam panel's picture of what was left (#93). */
-const JAM_CANVAS = 150;
 /** Gap between the level name (or the hint) and the difficulty-change banner (#77, #229) that hangs under it. */
 const BANNER_GAP = 8;
 const GUIDE_TEXT = { tap: 'guide.tap', watch: 'guide.watch', next: 'guide.next', free: 'guide.free' } as const;
@@ -176,6 +173,7 @@ export class PlayScene extends Phaser.Scene {
     this.acc = 0;
     this.texts = [];
     this.overlay = null;
+    this.jamL = null;
     this.ended = false;
     this.moves = 0;
     this.solution = undefined;
@@ -1489,57 +1487,61 @@ export class PlayScene extends Phaser.Scene {
   }
 
   /**
-   * Where the jam panel puts each line and button (#93), shared with publish so tests tap what is drawn. Offsets are
-   * from the panel's top; the hint button shows only after three defeats in a row, and "+1 slot" only once per attempt.
+   * The jam panel's layout (#93, #299), set when the panel is drawn (its texts are measured first) and published so tests
+   * tap what is drawn; null while no jam panel shows. The hint button shows only after three defeats in a row, and
+   * "+1 slot" only once per attempt.
    */
-  private jamLayout(): { height: number; top: number; near: number | null; canvas: number; note: number; comfort: number | null; continue: number | null; hint: number | null; retry: number } {
-    const near = nearMiss(this.missingList.length) ? 238 : null;
-    const canvas = near === null ? 252 : 278;
-    const note = canvas + JAM_CANVAS + 34;
-    // #73: on a hard level, after three defeats, a line of comfort between the note and the buttons (the panel grows by its height).
-    const comfort = comfortOffered(levelBand(this.level.id), hintAvailable(this.level.id)) ? note + 48 : null;
-    let y = note + 82 + (comfort === null ? 0 : JAM_COMFORT);
-    const cont = this.gs.extraSlotUsed ? null : y;
-    if (cont !== null) y += 100;
-    const hint = hintAvailable(this.level.id) ? y : null;
-    if (hint !== null) y += 96;
-    const height = y + 70;
-    return { height, top: (this.scale.height - height) / 2, near, canvas, note, comfort, continue: cont, hint, retry: y };
-  }
+  private jamL: (JamPanelLayout & { top: number }) | null = null;
 
   private showJam(): void {
-    const L = this.jamLayout();
+    const n = this.missingList.length;
+    const hintOffered = hintAvailable(this.level.id);
+    // #151: say why the panel offers "+1 slot" (once per attempt) or only "Retry"; three lines once it has been used.
+    const note = label(this, VIEW.width / 2, 0, t(jamHintKey(this.gs.extraSlotUsed)), THEME.type.xs, THEME.inkCss, false);
+    // #73: on a hard level, after three defeats, a line of comfort under the note (it wraps, more often in Italian).
+    const comfort = comfortOffered(levelBand(this.level.id), hintOffered)
+      ? label(this, VIEW.width / 2, 0, t('diff.jamHard'), THEME.type.xs, THEME.inkCss, false).setWordWrapWidth(520)
+      : null;
+    // #299: stack the texts by their measured heights, so the three-line note never runs into the comfort line.
+    const layout = jamPanelLayout({
+      nearMiss: nearMiss(n),
+      noteHeight: note.height,
+      comfortHeight: comfort?.height ?? null,
+      continueOffered: !this.gs.extraSlotUsed,
+      hintOffered,
+    });
+    const L = { ...layout, top: jamPanelTop(layout, this.scale.height) };
+    this.jamL = L;
     const c = this.panel(t('jam.title'), L.height);
     const top = L.top;
-    const n = this.missingList.length;
     c.add(label(this, VIEW.width / 2, top + 146, t('jam.body'), THEME.type.sm, THEME.subCss, false));
     c.add(label(this, VIEW.width / 2, top + 196, n === 1 ? t('jam.missingOne') : t('jam.missing', { n }), THEME.type.sm, THEME.inkCss, true));
     if (L.near !== null) c.add(label(this, VIEW.width / 2, top + L.near, t('jam.nearMiss'), THEME.type.md, THEME.inkCss, true));
     c.add(this.missingCanvas(top + L.canvas));
-    // #151: say why the panel offers "+1 slot" (once per attempt) or only "Retry".
-    c.add(label(this, VIEW.width / 2, top + L.note, t(jamHintKey(this.gs.extraSlotUsed)), THEME.type.xs, THEME.inkCss, false));
-    if (L.comfort !== null) c.add(label(this, VIEW.width / 2, top + L.comfort, t('diff.jamHard'), THEME.type.xs, THEME.inkCss, false).setWordWrapWidth(520));
+    c.add(note.setY(top + L.note));
+    if (comfort && L.comfort !== null) c.add(comfort.setY(top + L.comfort));
     if (L.continue !== null) {
-      c.add(button(this, VIEW.width / 2, top + L.continue, 420, 88, t('jam.continue'), () => {
+      c.add(button(this, VIEW.width / 2, top + L.continue, 420, JAM_BUTTON.continue, t('jam.continue'), () => {
         continueWithExtraSlot(this.gs);
         this.layout = computeLayout(this.level.width, this.level.height, this.gs.slots.length, this.level.columns.length, this.scale.height);
         this.drawSlotFrames();
         this.overlay?.destroy();
         this.overlay = null;
+        this.jamL = null;
         this.ended = false;
         this.publish();
       }, { name: 'continue', armMs: PANEL_ARM_MS }));
     }
     // #93: a free hint, separate from the "+1 slot" ad: a new attempt on the same level, with its first move marked.
     if (L.hint !== null) {
-      c.add(button(this, VIEW.width / 2, top + L.hint, 360, 80, `👆 ${t('jam.hint')}`, () => this.scene.restart({ levelId: this.level.id, hint: true }), {
+      c.add(button(this, VIEW.width / 2, top + L.hint, 360, JAM_BUTTON.hint, `👆 ${t('jam.hint')}`, () => this.scene.restart({ levelId: this.level.id, hint: true }), {
         fill: THEME.paper,
         color: THEME.inkCss,
         name: 'hint',
         armMs: PANEL_ARM_MS,
       }));
     }
-    c.add(button(this, VIEW.width / 2, top + L.retry, 300, 80, t('jam.retry'), () => this.restart(), {
+    c.add(button(this, VIEW.width / 2, top + L.retry, 300, JAM_BUTTON.retry, t('jam.retry'), () => this.restart(), {
       fill: this.gs.extraSlotUsed ? THEME.ink : THEME.belt,
       color: this.gs.extraSlotUsed ? '#ffffff' : THEME.inkCss,
       name: 'retry-panel',
@@ -1602,7 +1604,7 @@ export class PlayScene extends Phaser.Scene {
   private publish(): void {
     const gs = this.gs;
     const solutionOf = () => this.solutionMoves();
-    const jam = this.overlay && gs.status !== 'won' ? this.jamLayout() : null;
+    const jam = this.overlay && gs.status !== 'won' ? this.jamL : null;
     publishDebug({
       scene: 'play',
       offsetY: 0,

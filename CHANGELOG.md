@@ -2,6 +2,11 @@
 
 ## Non rilasciato
 
+### Pannello "Ingorgo": nessun testo sovrapposto dopo "+1 slot" (#299)
+
+- Dopo aver usato "+1 slot", su un livello difficile dopo tre sconfitte, la nota di tre righe "In questo tentativo hai già usato…" e la riga di conforto "Questo è uno dei livelli più impegnativi…" (#73) si stampavano una sopra l'altra, a 360×640 come a 412×915, in IT ed EN (playtest T28, A14). Non era una regressione di #297: la riga di conforto stava a una distanza fissa pensata per una nota di una riga sola.
+- Ora il pannello misura i suoi testi e li impila: la nota, poi la riga di conforto, poi i pulsanti, e cresce quanto serve. Layout puro in `src/core/jamPanel.ts` (`jamPanelLayout`), test unit in `tests/jamPanel.test.ts` (tutte le combinazioni di righe e pulsanti, altezze non valide, il pannello più alto dentro 360×640) ed e2e `e2e/jam-panel-299.spec.ts` (due ingorghi nello stesso tentativo, 360×640 e 412×915, IT ed EN); screenshot prima/dopo in `docs/test-evidence/299-pannello-ingorgo/`.
+
 ### Il badge "↩N" arriva insieme alla sua scheda (#293)
 
 - Le pill "↩N" / "↩N!" sui secchielli (#145) e la riga "come uscire dall'ingorgo" (#182) non compaiono più prima della scheda "Perché è tornato" che le spiega: un livello che non apre quella scheda (il livello 2 di un giocatore nuovo, che ha la scheda degli slot) gioca senza pill, come prima che esistessero. Il livello che apre la scheda disegna le prime pill dietro di essa, e restano dopo "Ho capito". Nel playtest T26 tre agenti su tre leggevano il badge come rumore finché la scheda non arrivava, un livello dopo.
