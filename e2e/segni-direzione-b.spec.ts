@@ -25,8 +25,13 @@ async function openLevel(page: Page, id: number) {
   throw new Error(`level ${id} did not open`);
 }
 
+/**
+ * Opens `level` from a save where every earlier level is done, so the map opens on that level's node. With
+ * `completed: []` the map opened on level 1 and reaching level 83 took 17 drags (~45 s locally, up to 2.1 min on a
+ * CI runner, past the 120 s timeout: #303). Which levels are done does not change how the opened level plays.
+ */
 async function start(page: Page, language: 'it' | 'en', level: number, extra: Record<string, unknown> = {}) {
-  const save = { unlocked: LAST_LEVEL, completed: [], sound: false, language, seenTips: ALL_TIPS, ...extra };
+  const save = { unlocked: Math.max(LAST_LEVEL, level), completed: range(1, level - 1), sound: false, language, seenTips: ALL_TIPS, ...extra };
   await page.addInitScript(([key, v]) => localStorage.setItem(key, v), [KEY, JSON.stringify(save)] as const);
   await page.goto('/');
   await waitScene(page, 'menu');
@@ -74,7 +79,7 @@ for (const size of [{ width: 360, height: 640 }, { width: 412, height: 915 }]) {
       test(`#288: a dashed thread runs from the keys to each closed padlock, and goes once they open (${tag})`, async ({ page }) => {
         test.setTimeout(120_000);
         // Level 201, the debut of locks and keys: the map is on universe 3 once universe 2 is done.
-        await start(page, language, 201, { unlocked: 201, completed: range(1, 200) });
+        await start(page, language, 201);
         await waitSim(page, () => (window as unknown as { __mix: { keyThreads: number } }).__mix.keyThreads > 0);
         expect(await mix<number>(page, 'keyThreads')).toBe(await mix<number>(page, 'locked'));
         await checkOnScreen(page, `threads ${tag}`);
@@ -101,7 +106,7 @@ for (const size of [{ width: 360, height: 640 }, { width: 412, height: 915 }]) {
 
       test(`the legend button opens every sign, this level's first, and the game waits under it (${tag})`, async ({ page }) => {
         test.setTimeout(120_000);
-        await start(page, language, 201, { unlocked: 201, completed: range(1, 200) });
+        await start(page, language, 201);
         const button = await mix<{ x: number; y: number }>(page, 'legendButton');
         await tap(page, button.x, button.y);
         await page.waitForFunction(() => (window as unknown as { __mix: { legend: unknown } }).__mix.legend !== null);
