@@ -2,6 +2,19 @@
 
 ## Non rilasciato
 
+## 0.7.1 — simboli più leggibili e due correzioni (2 dicembre 2026)
+
+**Quattro miglioramenti dai playtest dell'universo 5**: i segni sul campo si capiscono meglio (goccia al posto di "↩N", filo, linguette, sagome del nastro e un foglio Legenda con tutti i simboli), il nome lungo del livello sulla mappa non copre più il cerchio e il pannello "Ingorgo" non ha più testi sovrapposti.
+
+### Segni al posto delle etichette e foglio Legenda (#293, #288)
+
+- La pill "↩N" diventa una **goccia col numero**; in urgenza ("↩N!") l'ultimo slot libero si borda di rosso e una goccia tratteggiata pulsa (rispetta "riduci animazioni"). Un **filo tratteggiato** collega la chiave ai suoi lucchetti, le **linguette** impilate sostituiscono "+N" sotto le colonne, una striscia con **due sagome** sostituisce "NASTRO 0/2" e il premio si legge "disegno sui secchielli". Nel nuovo tasto **"i"** dell'intestazione si apre il foglio Legenda con i simboli (il gioco va in pausa, ✕ chiude): tabella unica in `src/core/legend.ts`, con test che ne controllano la completezza e i testi IT/EN.
+- Test unit nuovi ed e2e `e2e/segni-direzione-b.spec.ts` a 360×640 e 412×915, IT ed EN; screenshot in `docs/test-evidence/293-288-direzione-b/`. Direzione scelta da un confronto visivo di tre proposte; verificata con i playtest T28 e T29 (linguette capite da 3 agenti su 3).
+
+### Il nome del livello corrente sulla mappa non copre il cerchio (#277)
+
+- L'etichetta parte 16 px oltre l'anello, sul lato con più spazio, e se non entra si riduce fino a 20 px e poi viene troncata con "…". Logica pura `placeNodeLabel` in `src/core/mapLayout.ts`, test unit ed e2e `e2e/map-label-277.spec.ts` (360×640 e 412×915, IT ed EN).
+
 ### Pannello "Ingorgo": nessun testo sovrapposto dopo "+1 slot" (#299)
 
 - Dopo aver usato "+1 slot", su un livello difficile dopo tre sconfitte, la nota di tre righe "In questo tentativo hai già usato…" e la riga di conforto "Questo è uno dei livelli più impegnativi…" (#73) si stampavano una sopra l'altra, a 360×640 come a 412×915, in IT ed EN (playtest T28, A14). Non era una regressione di #297: la riga di conforto stava a una distanza fissa pensata per una nota di una riga sola.
