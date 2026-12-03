@@ -81,6 +81,15 @@ describe('map layout', () => {
     expect(currentLevel(50, [], 15)).toBe(1);
   });
 
+  it('opens the map on a deep level when every earlier one is done, not on level 1 (#303)', () => {
+    // The e2e saves rely on this to land on their level's node without dragging across the whole universe.
+    const before = (id: number) => Array.from({ length: id - 1 }, (_, i) => i + 1);
+    expect(currentLevel(100, [], 100)).toBe(1);
+    expect(currentLevel(100, before(83), 100)).toBe(83);
+    expect(currentLevel(201, before(201), 300)).toBe(201);
+    expect(currentLevel(100, before(1), 100)).toBe(1);
+  });
+
   it('decays a flick and stops at the edges', () => {
     let s = { scroll: 500, velocity: 2 };
     s = inertia(s.scroll, s.velocity, 16, layout, VIEW_H);
