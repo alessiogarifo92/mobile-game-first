@@ -40,8 +40,17 @@ jobs:
           path: dist
           retention-days: 7
 
-  e2e:
+  # The Playwright suite, split over 8 runners (#305). Two runs at once (8 shards + checks + the APK build each) still fit
+  # the 20 concurrent jobs of a free account.
+  e2e-shard:
+    name: e2e shard ${{ matrix.shard }}
     runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      # The other shards finish anyway, so one run shows every failure.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -50,12 +59,30 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e
+      - run: npm run test:e2e -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+        env:
+          # Tests per shard, from measured times: the slow stage tests are at the end of the suite. They only balance the
+          # time: with any weights every test runs in exactly one shard. One per shard; recompute with scripts/ci/shards-cli.ts.
+          PWTEST_SHARD_WEIGHTS: '86:75:83:53:31:27:24:61'
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: |
             playwright-report
             test-results
           retention-days: 7
+
+  # One result for the whole suite, under the name merges rely on: green only if every shard is. `always()`, because a
+  # job skipped after a failed or cancelled shard would not count as a failure.
+  e2e:
+    needs: e2e-shard
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every shard passed
+        env:
+          RESULT: ${{ needs.e2e-shard.result }}
+        run: |
+          echo "e2e shards: $RESULT"
+          test "$RESULT" = success
