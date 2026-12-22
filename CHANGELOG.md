@@ -2,6 +2,10 @@
 
 ## Non rilasciato
 
+### CI: i test e2e su 8 runner in parallelo (#305)
+
+- La suite Playwright è divisa in 8 shard bilanciati sui tempi misurati; il job finale `e2e` è verde solo se tutti gli shard lo sono. Nessun cambiamento al gioco. `scripts/ci/shards-cli.ts` controlla dai log che ogni test sia girato una volta sola e ricalcola i pesi.
+
 ## 0.7.1 — simboli più leggibili e due correzioni (2 dicembre 2026)
 
 **Quattro miglioramenti dai playtest dell'universo 5**: i segni sul campo si capiscono meglio (goccia al posto di "↩N", filo, linguette, sagome del nastro e un foglio Legenda con tutti i simboli), il nome lungo del livello sulla mappa non copre più il cerchio e il pannello "Ingorgo" non ha più testi sovrapposti.

@@ -4,6 +4,8 @@ export default defineConfig({
   testDir: 'e2e',
   // Gameplay tests play whole levels in real time; 100 levels made some of them longer.
   timeout: 180_000,
+  // Tests of one file run in parallel too, so a CI shard can end in the middle of a file (.github/workflows/ci.yml).
+  fullyParallel: true,
   // CI needs files to upload on failure: html report + traces/screenshots, one retry for runner hiccups.
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
