@@ -94,7 +94,7 @@ async function act(agent: PlaytestAgent, action: string, q: URLSearchParams): Pr
     case 'taps': return agent.taps((q.get('seq') ?? '').split(',').filter(Boolean));
     case 'menu': return agent.openMenu();
     case 'restart': return agent.restart();
-    case 'swipe': return agent.swipe(num('dy'));
+    case 'swipe': return agent.swipe(num('dx', 0), num('dy', 0));
     case 'wait': return agent.wait(num('ms', 1000));
     case 'idle': return agent.waitIdle();
     case 'skip': return agent.skip();

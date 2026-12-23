@@ -9,13 +9,87 @@
 import type Phaser from 'phaser';
 import { PAINT, THEME, css } from '../../src/game/theme';
 import { computeLayout, VIEW } from '../../src/core/layout';
-import { computeMapLayout } from '../../src/core/mapLayout';
 import { bandOf, stageDifficulty, type Band } from '../../src/core/difficulty';
 import { LEVELS_PER_STAGE } from '../../src/core/stages';
 import { translate } from '../../src/core/i18n';
 import { BLUE, RED, YELLOW } from '../../src/core/colors';
 import difficulty from '../../src/levels/difficulty.json';
 import stages from '../../src/levels/stages.json';
+
+// The scrolling map this mockup was drawn on: the game has rooms since #312, so its geometry lives here.
+interface MapLevel {
+  id: number;
+  stage: number;
+  boss?: boolean;
+}
+
+interface MapNode extends MapLevel {
+  x: number;
+  y: number;
+  r: number;
+}
+
+interface MapHeader {
+  stage: number;
+  y: number;
+  /** Number of levels the stage holds so far. */
+  count: number;
+}
+
+interface MapLayout {
+  width: number;
+  height: number;
+  nodes: MapNode[];
+  headers: MapHeader[];
+}
+
+const MAP = {
+  /** Fixed title bar at the top of the screen; nodes scroll underneath it. */
+  barHeight: 240,
+  step: 112,
+  /** Distance from the last node of a stage to the first node of the next one. */
+  headerGap: 230,
+  /** Header band centre, above the last node of the previous stage: clears its boss star and the next node. */
+  headerOffset: 125,
+  bottomPad: 80,
+  /** Room above the top node: its boss star must clear the fixed title bar at scroll 0. */
+  topPad: 150,
+  swing: 190,
+  radius: 32,
+  bossRadius: 44,
+} as const;
+
+/** Level 1 sits at the bottom; the path climbs, with a header band where each stage starts. */
+function computeMapLayout(levels: readonly MapLevel[], width: number, viewHeight: number): MapLayout {
+  const fromBottom: { level: MapLevel; d: number }[] = [];
+  const headerAt: { stage: number; d: number; count: number }[] = [];
+  let d = MAP.bottomPad;
+  let previousStage: number | null = null;
+  for (const level of levels) {
+    if (level.stage !== previousStage) {
+      headerAt.push({ stage: level.stage, d: previousStage === null ? d + MAP.headerOffset - 60 : d + MAP.headerOffset, count: 0 });
+      d += MAP.headerGap;
+      previousStage = level.stage;
+    } else {
+      d += MAP.step;
+    }
+    headerAt[headerAt.length - 1]!.count += 1;
+    fromBottom.push({ level, d });
+  }
+  // Short maps still fill the screen below the bar, so the path starts at the bottom edge.
+  const height = Math.max(d + MAP.topPad + MAP.barHeight, viewHeight);
+  return {
+    width,
+    height,
+    nodes: fromBottom.map(({ level, d: dist }, i) => ({
+      ...level,
+      x: width / 2 + Math.sin(i * 1.1) * MAP.swing,
+      y: height - dist,
+      r: level.boss ? MAP.bossRadius : MAP.radius,
+    })),
+    headers: headerAt.map((h) => ({ stage: h.stage, y: height - h.d, count: h.count })),
+  };
+}
 
 type G = Phaser.GameObjects.Graphics;
 type Dir = 'A' | 'B' | 'C';

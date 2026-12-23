@@ -79,7 +79,7 @@ of 80 actions per attempt and 1,500 per session.
 | `GET /A01/column?n=2` · `GET /A01/slot?n=1` | tap the n-th visible column (one that still holds a bucket) / waiting slot (1 = leftmost) |
 | `GET /A01/taps?seq=c1,c2,s1,180:420` | quick taps, ~150 ms apart (each is one action) |
 | `GET /A01/menu` · `GET /A01/restart` | the ◀ and ⟲ buttons of a level |
-| `GET /A01/swipe?dy=-300` | drag the map |
+| `GET /A01/swipe?dx=-150` | swipe sideways: on the map, left leads to the next room and right to the previous one |
 | `GET /A01/wait?ms=2000` · `GET /A01/idle` | watch; `idle` waits until the belt is still or a panel is up |
 | `GET /A01/skip` | give up the level at the profile's limit: the next planned level opens |
 | `POST /A01/feedback?level=101` | the level's feedback, JSON as `$defs.levelFeedback` (after every level) |

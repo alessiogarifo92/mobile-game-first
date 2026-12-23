@@ -1,9 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
-import { mix, shots, waitScene } from './helpers';
+import { mix, shots, waitScene, type Rect } from './helpers';
 
-// #277: the current level's name sits beside its node and never covers the circle, however long it is.
+// #277: today's name sits on its card under the easel and never covers the picture, however long it is.
 type Label = { id: number; text: string; fontSize: number; left: number; right: number; top: number; bottom: number } | null;
-type Node = { id: number; x: number; y: number; boss: boolean };
+type Target = Rect & { kind: string; id?: number };
 
 const KEY = 'mix-and-splash/progress/v1';
 const TIPS = ['guide', 'mixing', 'blocked', 'slots', 'ice', 'hidden', 'belt', 'queue', 'leftover', 'map'];
@@ -32,21 +32,23 @@ for (const viewport of [{ width: 360, height: 640 }, { width: 412, height: 915 }
   test.describe(`${viewport.width}x${viewport.height}`, () => {
     test.use({ viewport });
     for (const c of CASES) {
-      test(`${c.language} ${c.id} "${c.name}" stays clear of its node and on screen`, async ({ page }) => {
+      test(`${c.language} ${c.id} "${c.name}" stays clear of its picture and on screen`, async ({ page }) => {
         await openMapOn(page, c.language, c.id);
         const label = (await mix<Label>(page, 'currentLabel'))!;
-        const node = (await mix<Node[]>(page, 'nodes')).find((n) => n.id === c.id)!;
-        // Drawn ring of the current node: radius + 4, plus half of its 6 px stroke.
-        const ring = (node.boss ? 44 : 32) + 4 + 3;
+        const easel = (await mix<Rect>(page, 'easel'))!;
         expect(label.text.replace('…', '').length).toBeGreaterThan(0);
         expect(c.name.startsWith(label.text.replace('…', ''))).toBe(true);
-        const clear = label.left >= node.x + ring || label.right <= node.x - ring;
-        expect(clear, `label ${label.left}..${label.right} vs node ${node.x}±${ring}`).toBe(true);
         expect(label.left).toBeGreaterThanOrEqual(0);
         expect(label.right).toBeLessThanOrEqual(WIDTH);
-        // Vertically on the node's row, so it reads as its name.
-        expect(label.top).toBeLessThan(node.y);
-        expect(label.bottom).toBeGreaterThan(node.y);
+        // Right under the picture and centred on it, so it reads as its name; never over it.
+        expect(label.top).toBeGreaterThanOrEqual(easel.y + easel.h);
+        expect(label.top).toBeLessThan(easel.y + easel.h + 90);
+        expect(Math.abs((label.left + label.right) / 2 - (easel.x + easel.w / 2))).toBeLessThanOrEqual(1);
+        // Clear of everything else that can be tapped: the other paintings, the doors, the main button.
+        for (const r of (await mix<Target[]>(page, 'targets')).filter((x) => x.id !== c.id)) {
+          const clear = label.right <= r.x || label.left >= r.x + r.w || label.bottom <= r.y || label.top >= r.y + r.h;
+          expect(clear, `label ${label.left}..${label.right} vs ${r.kind} ${r.id ?? ''} ${r.x}..${r.x + r.w}`).toBe(true);
+        }
         if (shots) await page.screenshot({ path: `${shots}/277-${viewport.width}x${viewport.height}-${c.language}-${c.id}.png` });
       });
     }

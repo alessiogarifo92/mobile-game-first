@@ -61,39 +61,3 @@ export function newlyCompletedUniverse(levels: readonly LevelRef[], before: read
   const after = new Set([...before, levelId]);
   return universeLevels(levels, universe).every((id) => after.has(id)) ? universe : null;
 }
-
-export interface Rect {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
-
-export const SELECTOR = {
-  /** Header (back button and title) above the first card. */
-  top: 220,
-  bottomPad: 40,
-  side: 40,
-  gap: 24,
-  maxCard: 260,
-  minCard: 150,
-} as const;
-
-/**
- * Cards of the universe selector, stacked under the header and centred in the space left: as tall as they fit, between
- * minCard and maxCard. Returns the content height too; it exceeds the view only past ~6 universes at 1280.
- */
-export function selectorLayout(count: number, width: number, viewHeight: number): { cards: Rect[]; height: number } {
-  const avail = viewHeight - SELECTOR.top - SELECTOR.bottomPad;
-  const fit = count > 0 ? (avail - SELECTOR.gap * (count - 1)) / count : 0;
-  const h = Math.floor(Math.max(SELECTOR.minCard, Math.min(SELECTOR.maxCard, fit)));
-  const used = count * h + Math.max(0, count - 1) * SELECTOR.gap;
-  const start = SELECTOR.top + Math.max(0, (avail - used) / 2);
-  const cards = Array.from({ length: count }, (_, i) => ({ x: SELECTOR.side, y: start + i * (h + SELECTOR.gap), w: width - 2 * SELECTOR.side, h }));
-  return { cards, height: Math.max(viewHeight, start + used + SELECTOR.bottomPad) };
-}
-
-/** Index of the card under a tap, or -1. */
-export function cardAt(cards: readonly Rect[], x: number, y: number): number {
-  return cards.findIndex((c) => x >= c.x && x <= c.x + c.w && y >= c.y && y <= c.y + c.h);
-}
