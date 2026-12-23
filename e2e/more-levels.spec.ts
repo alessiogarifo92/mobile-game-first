@@ -2,9 +2,10 @@ import { expect, test, type Page } from '@playwright/test';
 import levels from '../src/levels/levels.json' with { type: 'json' };
 import shippedStages from '../src/levels/stages.json' with { type: 'json' };
 import type { Move } from '../src/core/solver';
+import { translate } from '../src/core/i18n';
 import { LEVELS_PER_STAGE } from '../src/core/stages';
 import { universeOfStage } from '../src/core/universes';
-import { checkOnScreen, dismissTip, mix, openLevel, play, shots, tap, waitScene, waitSim, PANEL_ARM_WAIT } from './helpers';
+import { checkOnScreen, dismissTip, goToRoom, mix, openLevel, openPlan, openUniverse, play, shots, tap, waitScene, waitSim, PANEL_ARM_WAIT } from './helpers';
 
 /**
  * The game served with a second universe (as many full stages again) and a half-built stage after it, the start of a
@@ -26,30 +27,23 @@ async function start(page: Page, save: object) {
   await waitScene(page, 'menu');
 }
 
-async function openSelector(page: Page) {
-  const button = await mix<{ x: number; y: number }>(page, 'universeButton');
+/** Goes to a finished room with swipes and opens its album page. */
+async function openAlbumOf(page: Page, stage: number) {
+  await goToRoom(page, stage);
+  const button = await mix<{ x: number; y: number }>(page, 'albumButton');
   await tap(page, button.x, button.y);
-  await waitScene(page, 'universes');
+  await waitScene(page, 'album');
 }
 
-/** Scrolls the map with the keyboard until a stage band is on screen, then taps it (opens its album page). */
-async function tapBand(page: Page, stage: number) {
-  // Stage bands of the last stages are near the top: start there, then step down.
-  await page.keyboard.press('Home');
-  await page.waitForFunction(() => (window as unknown as { __mix: { scrollY: number } }).__mix.scrollY === 0);
-  for (let i = 0; i < 100; i++) {
-    const band = (await mix<{ stage: number; y: number }[]>(page, 'headers')).find((h) => h.stage === stage)!;
-    const [scroll, viewH, bar] = await Promise.all([mix<number>(page, 'scrollY'), mix<number>(page, 'viewHeight'), mix<number>(page, 'barHeight')]);
-    const screenY = band.y - scroll;
-    if (screenY >= bar + 60 && screenY <= viewH - 60) {
-      await tap(page, 360, band.y);
-      await waitScene(page, 'album');
-      return;
-    }
-    await page.keyboard.press(screenY < bar + 60 ? 'ArrowUp' : 'ArrowDown');
-    await page.waitForTimeout(50);
-  }
-  throw new Error(`could not scroll to stage ${stage}`);
+/** Opens the album page of a room that is not finished: from the museum plan, then its chip. */
+async function openAlbumFromPlan(page: Page, stage: number) {
+  await openPlan(page);
+  const button = await mix<{ x: number; y: number }>(page, 'albumButton');
+  await tap(page, button.x, button.y);
+  await waitScene(page, 'album');
+  const chip = (await mix<{ stage: number; x: number; y: number }[]>(page, 'chips')).find((c) => c.stage === stage)!;
+  await tap(page, chip.x, chip.y);
+  await page.waitForFunction((s) => (window as unknown as { __mix: { stage: number | null } }).__mix.stage === s, stage);
 }
 
 const saved = (page: Page) => page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), KEY);
@@ -85,7 +79,9 @@ test('a universe still being built: its map says more levels are coming, its alb
   const headers = await mix<{ stage: number; count: number }[]>(page, 'headers');
   expect(headers.map((h) => [h.stage, h.count])).toEqual([[stages.length * 2 + 1, LEVELS_PER_STAGE / 2]]);
   expect(await mix(page, 'comingSoon')).toBe(true);
-  await tapBand(page, stages.length * 2 + 1);
+  expect((await page.evaluate(() => window.__mixBounds!())).some((o) => o.text === translate('en', 'map.comingSoon'))).toBe(true);
+  await checkOnScreen(page, 'room with the "more levels" note');
+  await openAlbumFromPlan(page, stages.length * 2 + 1);
   expect(await mix(page, 'stage')).toBe(stages.length * 2 + 1);
   expect(await mix(page, 'skin')).toBe('stamps-1');
   expect(await mix(page, 'unlocked')).toBe(false);
@@ -129,7 +125,7 @@ for (const [name, width, height] of [['360x640', 360, 640], ['412x915', 412, 915
       const nodes = await mix<{ id: number; unlocked: boolean }[]>(page, 'nodes');
       expect(nodes.filter((n) => n.unlocked).map((n) => n.id)).toEqual(all);
 
-      await openSelector(page);
+      await openPlan(page);
       const cards = await mix<{ id: number; open: boolean; unlockLevel: number | null; x: number; y: number }[]>(page, 'cards');
       expect(cards.map((c) => [c.id, c.open, c.unlockLevel])).toEqual([[1, true, null], [2, false, shipped], [3, false, shipped * 2]]);
       await checkOnScreen(page, `${name} selector`);
@@ -181,11 +177,9 @@ for (const [name, width, height] of [['360x640', 360, 640], ['412x915', 412, 915
       expect((await mix<{ id: number }[]>(page, 'nodes'))[0]!.id).toBe(last + 1);
 
       // The album page of universe 2's last stage replays the party.
-      await openSelector(page);
-      const cards = await mix<{ id: number; x: number; y: number }[]>(page, 'cards');
-      await tap(page, cards[1]!.x, cards[1]!.y);
-      await waitScene(page, 'menu');
-      await tapBand(page, stages.length * 2);
+      await openPlan(page);
+      await openUniverse(page, 2);
+      await openAlbumOf(page, stages.length * 2);
       await checkOnScreen(page, `${name} album with the party button`);
       const party = await mix<{ x: number; y: number }>(page, 'party');
       await tap(page, party.x, party.y);
@@ -197,13 +191,12 @@ for (const [name, width, height] of [['360x640', 360, 640], ['412x915', 412, 915
       test.setTimeout(240_000);
       // Universe 2 just opened: level 101 done (its tile is also the gift tile), level 102 next.
       await start(page, { unlocked: shipped + 2, completed: range(1, shipped + 1) });
-      await openSelector(page);
+      await openPlan(page);
       let cards = await mix<{ id: number; tiles: number[]; x: number; y: number }[]>(page, 'cards');
       expect(cards.map((c) => c.tiles.length)).toEqual([shipped, 1, 0]);
       expect(cards[1]!.tiles).toEqual([1]);
 
-      await tap(page, cards[1]!.x, cards[1]!.y);
-      await waitScene(page, 'menu');
+      await openUniverse(page, 2);
       await openLevel(page, shipped + 2);
       await play(page, await mix<Move[]>(page, 'solution'));
       await waitSim(page, () => (window as unknown as { __mix: { overlay: string } }).__mix.overlay === 'win');
@@ -213,7 +206,7 @@ for (const [name, width, height] of [['360x640', 360, 640], ['412x915', 412, 915
       await waitScene(page, 'menu');
 
       // The selector card shows tile 2 painted.
-      await openSelector(page);
+      await openPlan(page);
       cards = await mix<{ id: number; tiles: number[]; x: number; y: number }[]>(page, 'cards');
       expect(cards[1]!.tiles).toEqual([1, 2]);
       await checkOnScreen(page, `${name} selector with murals`);
@@ -250,10 +243,8 @@ for (const [name, width, height] of [['360x640', 360, 640], ['412x915', 412, 915
       test.setTimeout(300_000); // plays a whole boss; CI runners are about twice as slow
       const last = shipped * 2;
       await start(page, { unlocked: last + 1, completed: range(1, last) });
-      await openSelector(page);
-      const cards = await mix<{ id: number; x: number; y: number }[]>(page, 'cards');
-      await tap(page, cards[1]!.x, cards[1]!.y);
-      await waitScene(page, 'menu');
+      await openPlan(page);
+      await openUniverse(page, 2);
       expect(await mix(page, 'universe')).toBe(2);
       await openLevel(page, last);
       await play(page, await mix<Move[]>(page, 'solution'));

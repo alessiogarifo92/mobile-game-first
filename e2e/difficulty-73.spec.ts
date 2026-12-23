@@ -4,7 +4,7 @@ import difficulty from '../src/levels/difficulty.json' with { type: 'json' };
 import type { LevelDef } from '../src/core/level';
 import type { Move } from '../src/core/solver';
 import { translate } from '../src/core/i18n';
-import { LAST_LEVEL, checkOnScreen, jamSequence, mix, openLevel, play, shots, tapLevel, throttleCpu, waitMapSettled, waitScene, waitSim } from './helpers';
+import { LAST_LEVEL, checkOnScreen, jamSequence, mix, openLevel, play, shots, swipeRoom, tapLevel, throttleCpu, waitScene, waitSim } from './helpers';
 
 /**
  * #73 (direction A, docs/design/73-difficolta-ui.md): a hard level carries a diamond on the map and "◆ Hard" under its title,
@@ -28,15 +28,14 @@ async function start(page: Page, save: Record<string, unknown>) {
 }
 
 /**
- * Opens one level on a save whose current level is that one, so the map opens already centred on it and the tap needs
- * no long scroll (scrolling to the top of the map with real drags took minutes on a loaded CI runner).
+ * Opens one level on a save whose current level is that one, so the map opens on its room and the tap needs
+ * no walk through the others.
  */
 async function openFresh(page: Page, id: number, language: 'it' | 'en', extra: Record<string, unknown> = {}) {
   const save = { sound: false, seenTips: ALL_TIPS, unlocked: id, completed: ids.filter((x) => x < id), language, ...extra };
   await page.evaluate(([k, v]) => localStorage.setItem(k!, v!), [KEY, JSON.stringify(save)]);
   await page.reload();
   await waitScene(page, 'menu');
-  await waitMapSettled(page);
   await openLevel(page, id);
 }
 
@@ -44,7 +43,7 @@ for (const size of [{ width: 360, height: 640 }, { width: 412, height: 915 }]) {
   test.describe(`${size.width}x${size.height}`, () => {
     test.use({ viewport: size });
 
-    test('the map marks exactly the hard levels and the bosses, and still scrolls and opens a level', async ({ page }) => {
+    test('the map marks exactly the hard levels and the bosses, and still changes room and opens a level', async ({ page }) => {
       await start(page, { unlocked: LAST_LEVEL, completed: ids.slice(0, 72), language: 'it' });
       const nodes = await mix<Node[]>(page, 'nodes');
       expect(nodes.length).toBeGreaterThanOrEqual(LAST_LEVEL);
@@ -54,13 +53,11 @@ for (const size of [{ width: 360, height: 640 }, { width: 412, height: 915 }]) {
       }
       expect(nodes.some((n) => n.mark === 'hard')).toBe(true);
       expect(nodes.some((n) => n.mark === null)).toBe(true);
-      await waitMapSettled(page);
-      if (shots) await page.screenshot({ path: `${shots}/73-01-mappa-${size.width}x${size.height}.png` });
-      // The marks add no tap target: scrolling by real drags still works and a marked node opens its level.
-      const before = await mix<number>(page, 'scrollY');
+          if (shots) await page.screenshot({ path: `${shots}/73-01-mappa-${size.width}x${size.height}.png` });
+      // The marks add no tap target: swiping still works and a marked painting opens its level.
+      await swipeRoom(page, 'prev');
       await tapLevel(page, 74);
       await waitScene(page, 'play');
-      expect(before).not.toBeUndefined();
       expect(await mix<string>(page, 'subtitle')).toMatch(new RegExp(`^◆ ${translate('it', 'diff.hard')} {2}· {2}\\S`));
     });
 

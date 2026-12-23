@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { Move } from '../src/core/solver';
-import { PANEL_ARM_WAIT, checkOnScreen, mix, openLevel, play, shots, tap, waitScene, waitSim } from './helpers';
+import { PANEL_ARM_WAIT, checkOnScreen, mix, openLevel, openPlan, openUniverse, play, shots, tap, waitScene, waitSim } from './helpers';
 
 /**
  * Stage 41 "Pianeti" (#265): universe 5 "Cosmo" opens after level 400. Brown and padlocks are already known, so no
@@ -70,15 +70,12 @@ for (const size of SIZES) {
 
     test('the universe selector shows five universes, all open, on screen', async ({ page }) => {
       await start(page, { unlocked: 401, completed: range(1, 400), language: 'en' });
-      const button = await mix<{ x: number; y: number }>(page, 'universeButton');
-      await tap(page, button.x, button.y);
-      await waitScene(page, 'universes');
+      await openPlan(page);
       const cards = await mix<{ id: number; open: boolean; done: number; total: number; x: number; y: number }[]>(page, 'cards');
       expect(cards.map((c) => [c.id, c.open, c.done, c.total])).toEqual([[1, true, 100, 100], [2, true, 100, 100], [3, true, 100, 100], [4, true, 100, 100], [5, true, 0, 100]]);
       await checkOnScreen(page, `${tag} selector with five universes`);
       if (shots) await page.screenshot({ path: `${shots}/03-selettore-5-universi-${tag}.png` });
-      await tap(page, cards[4]!.x, cards[4]!.y);
-      await waitScene(page, 'menu');
+      await openUniverse(page, 5);
       expect(await mix(page, 'universe')).toBe(5);
     });
 

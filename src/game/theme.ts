@@ -6,6 +6,16 @@ export const THEME = {
   bgCss: '#FFF6E9',
   /** Gallery wall (#308), behind the picture. */
   wall: 0xefe3d0,
+  /** Shadow of a painting on the wall, of the wall on the table (#312). */
+  wallShadow: 0xa8987b,
+  /** Back of a canvas turned to the wall: a level not painted yet (#312). */
+  canvasBack: 0xece4d6,
+  /** Legs and shelf of the easel (#312). */
+  wood: 0x8e857a,
+  /** Lit front edge of the table (#312), whose top is `belt`. */
+  tableEdge: 0xf0e9dd,
+  /** Secondary text on the table: `subCss` is too pale on `belt`. */
+  tableCss: '#4D4A5E',
   paper: 0xfffdf8,
   emptyPixel: 0xf1e7d8,
   belt: 0xd9cbb4,

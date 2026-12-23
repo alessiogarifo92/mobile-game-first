@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { mix, openLevel, shots, waitMapSettled, waitScene } from './helpers';
+import { mix, openLevel, room, shots, swipeRoom, waitRoom, waitScene } from './helpers';
 
 type Hint = { levelId: number; x: number; y: number; animated: boolean } | null;
 
@@ -13,7 +13,7 @@ test('first launch points at level 1; the pointer is gone after opening it', asy
   expect(hint).toMatchObject({ levelId: 1, animated: true });
   const node = (await mix<{ id: number; x: number; y: number }[]>(page, 'nodes')).find((n) => n.id === 1)!;
   expect(hint!.x).toBe(node.x);
-  expect(hint!.y).toBeLessThan(node.y); // drawn above the node, pointing down at it
+  expect(hint!.y).toBeLessThan(node.y); // drawn above the painting, pointing down at it
   if (shots) await page.screenshot({ path: `${shots}/190-01-primo-avvio.png` });
 
   await openLevel(page, 1);
@@ -41,7 +41,7 @@ test('a save that already played never sees the pointer', async ({ page }) => {
   expect(await mix<Hint>(page, 'mapHint')).toBeNull();
 });
 
-test('with the pointer on screen, scrolling up and tapping another open level (10) still opens it', async ({ page }) => {
+test('with the pointer on screen, another open level of the room (10) still opens with a tap', async ({ page }) => {
   // The case of e2e/feedback-176 but with the pointer drawn: every level open, nothing completed, no tip seen yet.
   await page.addInitScript(() => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('mix-and-splash/progress/v1', JSON.stringify({ unlocked: 20, completed: [], sound: false, language: 'it', seenTips: [] })); } });
   await page.goto('/');
@@ -52,19 +52,22 @@ test('with the pointer on screen, scrolling up and tapping another open level (1
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('mix-and-splash/progress/v1')!).seenTips)).toContain('map');
 });
 
-test('a fast swipe glides on; the map reports it until it stops, so a tap after it lands on the node', async ({ page }) => {
+test('a fast swipe moves one room, never opens the painting under the finger, and leaves the pointer waiting', async ({ page }) => {
   await page.goto('/');
   await waitScene(page, 'menu');
   const box = (await page.locator('canvas').boundingBox())!;
-  const x = box.x + 20, y0 = box.y + box.height * 0.4;
-  await page.mouse.move(x, y0);
+  const node = (await mix<{ id: number; x: number; y: number }[]>(page, 'nodes')).find((n) => n.id === 1)!;
+  const k = box.width / 720, x0 = box.x + node.x * k, y = box.y + node.y * k;
+  await page.mouse.move(x0, y); // from the middle of today's picture
   await page.mouse.down();
-  for (let s = 1; s <= 4; s++) await page.mouse.move(x, y0 + 40 * s);
+  for (let s = 1; s <= 4; s++) await page.mouse.move(x0 - 40 * s, y);
   await page.mouse.up();
-  expect(await mix<boolean>(page, 'scrolling')).toBe(true);
-  const before = await mix<number>(page, 'scrollY');
-  await waitMapSettled(page);
-  expect(await mix<boolean>(page, 'scrolling')).toBe(false);
-  expect(await mix<number>(page, 'scrollY')).not.toBe(before); // republished once the glide ended
+  await waitRoom(page, 2);
+  await page.waitForTimeout(300);
+  expect(await room(page)).toBe(2);
+  expect(await mix(page, 'scene')).toBe('menu');
+  expect(await mix<Hint>(page, 'mapHint')).toBeNull(); // the pointer belongs to today's room
+  await swipeRoom(page, 'prev');
+  expect(await mix<Hint>(page, 'mapHint')).toMatchObject({ levelId: 1 });
   await openLevel(page, 1);
 });
