@@ -22,7 +22,8 @@ async function start(page: Page, unlocked: number, language: 'en' | 'it' = 'it',
 for (const size of SIZES) {
   const tag = `${size.width}x${size.height}`;
   test.describe(tag, () => {
-    test.use({ viewport: size });
+    // A real phone's density: the rest of the suite runs at 1 (playwright.config.ts).
+    test.use({ viewport: size, deviceScaleFactor: 2.625 });
 
     test('the canvas is as sharp as the phone, the fonts are the bundled ones, and level 4 is won with taps', async ({ page }) => {
       await start(page, 4);
@@ -52,8 +53,35 @@ for (const size of SIZES) {
       if (shots) await page.screenshot({ path: `${shots}/04-win-${tag}.png` });
     });
 
-    test('photos of the special cells and the other screens', async ({ page }) => {
-      test.skip(!shots, 'only when SHOTS_DIR is set');
+    test('the map is dragged, and the settings, the guide and a level answer to taps, at the real density', async ({ page }) => {
+      await start(page, 40);
+      // From level 40 down to level 1: real drags, then a tap on the node.
+      await openLevel(page, 1);
+      expect(await mix(page, 'levelId')).toBe(1);
+      await checkOnScreen(page, `${tag} level 1`);
+      await tap(page, 60, 64);
+      await waitScene(page, 'menu');
+      const gear = await mix<{ x: number; y: number }>(page, 'settingsButton');
+      await tap(page, gear.x, gear.y);
+      await page.waitForFunction(() => (window as unknown as { __mix: { settingsOpen: boolean } }).__mix.settingsOpen);
+      const buttons = await mix<Record<string, { x: number; y: number }>>(page, 'settingsButtons');
+      await tap(page, buttons.howto!.x, buttons.howto!.y);
+      await waitScene(page, 'howto');
+      await page.waitForTimeout(400);
+      // A swipe turns the page: the pointer is read in the same units as the drawing.
+      const box = (await page.locator('canvas').boundingBox())!;
+      const y = box.y + box.height / 2;
+      await page.mouse.move(box.x + box.width * 0.8, y);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width * 0.2, y, { steps: 8 });
+      await page.mouse.up();
+      await page.waitForFunction(() => (window as unknown as { __mix: { page: number } }).__mix.page === 1);
+      await page.waitForTimeout(400);
+      await checkOnScreen(page, `${tag} how to play`);
+    });
+
+    // Not even listed without SHOTS_DIR: scripts/ci/shards-cli.ts reads a skipped test as one that never ran.
+    if (shots) test('photos of the special cells and the other screens', async ({ page }) => {
       for (const [name, id, moves] of [['05-ice', 31, 0], ['06-hidden', 52, 0], ['07-brown', 102, 4], ['08-key-lock', 201, 2], ['09-film', 302, 3], ['10-full-mix', 450, 5]] as const) {
         const p = await page.context().newPage();
         await start(p, id);
