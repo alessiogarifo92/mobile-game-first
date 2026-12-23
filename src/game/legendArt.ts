@@ -1,10 +1,10 @@
 import Phaser from 'phaser';
-import { BLUE, RED } from '../core/colors';
+import { BLUE, BROWN, RED } from '../core/colors';
 import type { LegendId } from '../core/legend';
 import { beltLoadMarks, queueTabs, threadPath } from '../core/marks';
 import { PAINT, THEME } from './theme';
 import { drawSkin } from './skins';
-import { brownPixel, drawDashed, drawDashedDrop, drawDrop, drawFilm, drawIce, drawStone, drawTunnel, dropText, iceCounter, keyIcon, label, lockIcon } from './ui';
+import { cellAt, drawDashed, drawDashedDrop, drawDrop, drawFilm, drawIce, drawStone, drawTunnel, dropText, iceCounter, keyIcon, label, lockIcon } from './ui';
 
 /** Size of a legend icon: every icon fits a square this wide, centred on its point. */
 export const LEGEND_ICON = 64;
@@ -15,8 +15,8 @@ export const LEGEND_ICON = 64;
  */
 export function drawLegendIcon(scene: Phaser.Scene, g: Phaser.GameObjects.Graphics, add: (o: Phaser.GameObjects.GameObject) => void, id: LegendId, x: number, y: number): void {
   const half = 22;
-  const pixel = (fill: number, alpha = 1) => {
-    g.fillStyle(fill, alpha);
+  const pixel = (fill: number) => {
+    g.fillStyle(fill, 1);
     g.fillRoundedRect(x - half, y - half, 2 * half, 2 * half, THEME.radius.cell);
   };
   const jar = (fill: number) => {
@@ -66,8 +66,7 @@ export function drawLegendIcon(scene: Phaser.Scene, g: Phaser.GameObjects.Graphi
       break;
     }
     case 'key':
-      pixel(THEME.emptyPixel);
-      pixel(PAINT[RED]!, 0.3);
+      cellAt(g, x, y, 2 * half, RED, 0);
       keyIcon(g, x, y, 34);
       break;
     case 'lock': {
@@ -90,16 +89,14 @@ export function drawLegendIcon(scene: Phaser.Scene, g: Phaser.GameObjects.Graphi
       drawStone(g, x - half, y - half, 2 * half, 2 * half);
       break;
     case 'ice': {
-      pixel(THEME.emptyPixel);
-      pixel(PAINT[RED]!, 0.3);
+      cellAt(g, x, y, 2 * half, RED, 0);
       drawIce(g, x - half, y - half, 2 * half, 2 * half);
       const counter = iceCounter(scene, x - half, y - half, 2 * half, 2 * half);
       if (counter) add(counter);
       break;
     }
     case 'film':
-      pixel(THEME.emptyPixel);
-      pixel(PAINT[BLUE]!, 0.3);
+      cellAt(g, x, y, 2 * half, BLUE, 0);
       drawFilm(g, x - half, y - half, 2 * half, 2 * half, RED);
       break;
     case 'tunnel': {
@@ -112,8 +109,7 @@ export function drawLegendIcon(scene: Phaser.Scene, g: Phaser.GameObjects.Graphi
       break;
     }
     case 'brown':
-      pixel(THEME.emptyPixel);
-      brownPixel(g, x - half, y - half, 2 * half, 2 * half, RED);
+      cellAt(g, x, y, 2 * half, BROWN, RED);
       break;
     case 'pattern':
       jar(PAINT[BLUE]!);

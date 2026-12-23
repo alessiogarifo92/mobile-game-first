@@ -6,6 +6,7 @@ import { publishDebug } from '../debug';
 import { LEVELS, UNIVERSES, getProgress, t, universeTitle } from '../store';
 import { PAINT, THEME } from '../theme';
 import { button, drawMural, label, lockIcon, progressBar, screenBackground } from '../ui';
+import { density, openView, viewHeight } from '../view';
 
 /**
  * Universe selector (#91): one card per universe with its name, colour and x/100. A closed universe stays visible
@@ -21,6 +22,7 @@ export class UniversesScene extends Phaser.Scene {
   }
 
   create(): void {
+    openView(this);
     this.explained = null;
     this.okButton = null;
     const { completed } = getProgress();
@@ -33,7 +35,7 @@ export class UniversesScene extends Phaser.Scene {
     });
 
     const list = universeCards(UNIVERSES, LEVELS, completed);
-    const { cards } = selectorLayout(list.length, VIEW.width, this.scale.height);
+    const { cards } = selectorLayout(list.length, VIEW.width, viewHeight(this));
     this.cards = list.map((c, i) => ({ ...c, ...cards[i]!, tiles: paintedTiles(LEVELS, completed, c.id) }));
     for (const card of this.cards) this.drawCard(card);
     this.publish();
@@ -79,11 +81,12 @@ export class UniversesScene extends Phaser.Scene {
   /** A tap on a closed card is never silent: the card shakes and a panel says which level opens it. */
   private explain(card: UniverseCard & Rect): void {
     this.explained = card.id;
-    this.cameras.main.shake(180, 0.004);
+    // Phaser multiplies the strength by the camera zoom too: divided out, the shake is the same on every phone.
+    this.cameras.main.shake(180, 0.004 / density(this));
     const shade = screenBackground(this, THEME.ink, 0.45).setInteractive();
     const pw = 560;
     const ph = 400;
-    const py = (this.scale.height - ph) / 2;
+    const py = (viewHeight(this) - ph) / 2;
     const g = this.add.graphics();
     g.fillStyle(THEME.bg, 1);
     g.fillRoundedRect((VIEW.width - pw) / 2, py, pw, ph, THEME.radius.panel);

@@ -1,6 +1,5 @@
 import Phaser from 'phaser';
-import { VIEW } from './core/layout';
-import { relayoutAction, screenHeight } from './core/screen';
+import { canvasSize, densityOff, logicalHeight, relayoutAction } from './core/screen';
 import { AlbumScene } from './game/scenes/AlbumScene';
 import { DataScene } from './game/scenes/DataScene';
 import { HowToScene } from './game/scenes/HowToScene';
@@ -9,15 +8,20 @@ import { PlayScene } from './game/scenes/PlayScene';
 import { UniverseEndScene } from './game/scenes/UniverseEndScene';
 import { UniversesScene } from './game/scenes/UniversesScene';
 import type { DrawnBounds } from './game/debug';
+import { loadFonts } from './game/fonts';
 import { THEME } from './game/theme';
 
 /** The element the game lives in: the screen minus the safe areas (notch, status and navigation bars). */
 const host = document.getElementById('game')!;
-const hostHeight = () => screenHeight(host.clientWidth, host.clientHeight);
+const wantedCanvas = () => canvasSize(host.clientWidth, host.clientHeight, window.devicePixelRatio);
+
+// No text is ever drawn in the wrong font: the scenes start once the fonts are in (or have failed to load).
+await loadFonts();
 
 // The logical width is always 720; the height follows the screen (1280 for 16:9, taller for tall phones), and
 // each scene lays itself out for it. Wider-than-tall screens (tablets, desktop windows) keep the portrait game
 // centred with side bars: bucket and board sizes stay comfortable instead of stretching across a landscape window.
+// The canvas itself has the real pixels of the screen, and the scenes' cameras zoom to it (game/view.ts).
 const game = new Phaser.Game({
   type: Phaser.AUTO,
   parent: host,
@@ -25,8 +29,7 @@ const game = new Phaser.Game({
   scale: {
     mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH,
-    width: VIEW.width,
-    height: hostHeight(),
+    ...wantedCanvas(),
   },
   input: { activePointers: 2 },
   scene: [MenuScene, PlayScene, HowToScene, AlbumScene, DataScene, UniversesScene, UniverseEndScene],
@@ -41,15 +44,19 @@ function applyResize(): void {
   // Phaser only listens to the window: when just the host changes (system bars, insets) it must be told to re-fit,
   // and a window resize event is the one path that re-reads the host size before fitting the canvas.
   window.dispatchEvent(new Event('resize'));
-  const wanted = hostHeight();
+  const wanted = wantedCanvas();
+  const now = game.scale.gameSize;
   const play = game.scene.getScene('play') as PlayScene;
-  const action = relayoutAction(game.scale.gameSize.height, wanted, !game.scene.isActive('play') || play.canRelayout());
+  const action = relayoutAction(
+    logicalHeight(now.width, now.height), logicalHeight(wanted.width, wanted.height),
+    !game.scene.isActive('play') || play.canRelayout(), densityOff(now.width, wanted.width),
+  );
   if (action === 'none') return;
   if (action === 'wait') {
     window.setTimeout(applyResize, 500);
     return;
   }
-  game.scale.setGameSize(VIEW.width, wanted);
+  game.scale.setGameSize(wanted.width, wanted.height);
   for (const scene of game.scene.getScenes(true)) {
     // Each scene says what it needs to come back to the same page (scroll, stage, page, level).
     scene.scene.restart((scene as unknown as { relayoutData?: () => object }).relayoutData?.());

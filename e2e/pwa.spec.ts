@@ -35,6 +35,8 @@ test('the service worker installs, takes control and precaches the game', async 
   expect(cached.some((u) => /\/assets\/index-.*\.js$/.test(u))).toBe(true);
   expect(cached.some((u) => /\/assets\/phaser-.*\.js$/.test(u))).toBe(true);
   expect(cached.some((u) => u.endsWith('/icons/icon-192.png'))).toBe(true);
+  // Both fonts too (#308): the game looks the same with the network down.
+  for (const font of ['fredoka', 'nunito']) expect(cached.some((u) => new RegExp(`/assets/${font}-.*\\.woff2$`).test(u))).toBe(true);
 });
 
 test('the game opens offline after the first visit, with the progress intact', async ({ page, context }) => {

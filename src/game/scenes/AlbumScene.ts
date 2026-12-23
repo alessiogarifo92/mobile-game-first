@@ -13,6 +13,7 @@ import { LEVELS, STAGES, UNIVERSES, getProgress, setSkin, skinsUnlocked, stageTi
 import { drawSkin } from '../skins';
 import { PAINT, THEME } from '../theme';
 import { button, drawMural, label, lockIcon, progressBar, screenBackground } from '../ui';
+import { openView, viewHeight } from '../view';
 
 type Point = { x: number; y: number };
 
@@ -35,6 +36,7 @@ export class AlbumScene extends Phaser.Scene {
   }
 
   create(data: { universe?: number; stage?: number } = {}): void {
+    openView(this);
     screenBackground(this, THEME.bg);
     label(this, VIEW.width / 2, 64, t('album.title'), THEME.type.lg);
     if (data.stage !== undefined) this.stagePage(Math.min(Math.max(data.stage, 1), STAGES.length));
@@ -59,7 +61,7 @@ export class AlbumScene extends Phaser.Scene {
     const open = isUniverseUnlocked(LEVELS, progress.completed, universe);
     const info = UNIVERSES.find((u) => u.id === universe);
     const color = PAINT[COLOR_CODES[info?.color ?? 'R']!]!;
-    const off = this.scale.height - VIEW.height; // extra height on tall screens
+    const off = viewHeight(this) - VIEW.height; // extra height on tall screens
 
     button(this, 60, 64, 84, 64, '◀', () => this.scene.start('menu', { universe }), { fill: THEME.belt, color: THEME.inkCss, name: 'home' });
     const party = this.partyButton(universe);
@@ -109,7 +111,7 @@ export class AlbumScene extends Phaser.Scene {
       const p = stages.find((q) => q.stage === stage);
       const chip = this.add.graphics();
       chip.fillStyle(s ? PAINT[s.color]! : THEME.belt, s && open ? 1 : 0.35);
-      chip.fillRoundedRect(x, y, cw, ch, THEME.radius.cell * 2);
+      chip.fillRoundedRect(x, y, cw, ch, THEME.radius.chip);
       label(this, x + cw / 2, y + ch / 2, `${i + 1}${p?.complete ? ' ✓' : ''}`, THEME.type.sm, '#ffffff');
       if (!s || !open) continue;
       chips.push({ stage, x: x + cw / 2, y: y + ch / 2 });
@@ -154,7 +156,7 @@ export class AlbumScene extends Phaser.Scene {
       const by = 240 + Math.floor(i / 5) * (box + 50);
       const g = this.add.graphics();
       g.fillStyle(THEME.paper, 1);
-      g.fillRoundedRect(bx, by, box, box, THEME.radius.cell * 2);
+      g.fillRoundedRect(bx, by, box, box, THEME.radius.chip);
       const cell = Math.floor((box - 16) / Math.max(level.width, level.height));
       const ox = bx + (box - cell * level.width) / 2;
       const oy = by + (box - cell * level.height) / 2;
@@ -171,7 +173,7 @@ export class AlbumScene extends Phaser.Scene {
     const skin = stageSkin(stage);
     const unlocked = skin !== null && skinsUnlocked().includes(skin);
     // Taller screens: the reward panel moves down a little, the pager goes to the bottom edge.
-    const off = this.scale.height - VIEW.height; // extra height on tall screens
+    const off = viewHeight(this) - VIEW.height; // extra height on tall screens
     const ry = 660 + off / 2;
     const action = skin ? this.drawReward(skin, unlocked, progress.skin, ry, 'album.reward', t('album.locked', { n: LEVELS_PER_STAGE }), { stage }) : null;
 

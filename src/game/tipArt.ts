@@ -3,7 +3,7 @@ import { BLUE, RED, YELLOW } from '../core/colors';
 import { queueTabs } from '../core/marks';
 import type { CardTip } from '../core/onboarding';
 import { PAINT, THEME, css } from './theme';
-import { drawDashedDrop, drawDrop, drawFilm, drawIce, drawStone, drawTunnel, dropText, iceCounter, label } from './ui';
+import { cellAt, drawDashedDrop, drawDrop, drawFilm, drawIce, drawStone, drawTunnel, dropText, iceCounter, label } from './ui';
 
 /** Tips whose illustration is shared by the in-game card and How to play (#183): the rules How to play has no base page for. */
 export type SharedTipArt = 'ice' | 'film' | 'tunnel' | 'belt' | 'hidden' | 'queue' | 'leftover' | 'stone' | 'iceFilm' | 'iceTunnel' | 'hiddenFilm' | 'hiddenTunnel' | 'allPairs';
@@ -35,47 +35,40 @@ export function drawTipArt(
   if (id === 'ice') {
     // Frozen (its counter: one hit breaks it) → ice broken → painted.
     const y = y0 + 200;
-    sq(cx - 160, y, THEME.emptyPixel);
-    sq(cx - 160, y, PAINT[RED]!, 0.3);
+    cellAt(g, cx - 160, y, 48, RED, 0);
     drawIce(g, cx - 160 - 24, y - 24, 48, 48);
     const counter = iceCounter(scene, cx - 160 - 24, y - 24, 48, 48);
     if (counter) add(counter);
-    sq(cx, y, THEME.emptyPixel);
-    sq(cx, y, PAINT[RED]!, 0.3);
-    sq(cx + 160, y, PAINT[RED]!);
+    cellAt(g, cx, y, 48, RED, 0);
+    cellAt(g, cx + 160, y, 48, RED, RED);
     add(label(scene, cx - 80, y, '●→', THEME.type.sm, css(PAINT[RED]!)));
     add(label(scene, cx + 80, y, '●→', THEME.type.sm, css(PAINT[RED]!)));
   } else if (id === 'film') {
     // A red pixel under a blue film: a blue shot tears the film off, then a red shot paints the pixel (#98).
     const y = y0 + 200;
-    sq(cx - 170, y, THEME.emptyPixel);
-    sq(cx - 170, y, PAINT[RED]!, 0.3);
+    cellAt(g, cx - 170, y, 48, RED, 0);
     drawFilm(g, cx - 170 - 24, y - 24, 48, 48, BLUE);
     add(label(scene, cx - 85, y, '■→', THEME.type.sm, css(PAINT[BLUE]!)));
-    sq(cx, y, THEME.emptyPixel);
-    sq(cx, y, PAINT[RED]!, 0.3);
+    cellAt(g, cx, y, 48, RED, 0);
     add(label(scene, cx + 85, y, '●→', THEME.type.sm, css(PAINT[RED]!)));
-    sq(cx + 170, y, PAINT[RED]!);
+    cellAt(g, cx + 170, y, 48, RED, RED);
   } else if (id === 'iceFilm') {
     // The pair of stage 43 (#268): an iced red pixel (two red hits) beside a red pixel under a blue film (a blue hit, then red).
     const y = y0 + 180;
-    sq(cx - 130, y, THEME.emptyPixel);
-    sq(cx - 130, y, PAINT[RED]!, 0.3);
+    cellAt(g, cx - 130, y, 48, RED, 0);
     drawIce(g, cx - 130 - 24, y - 24, 48, 48);
     const counter = iceCounter(scene, cx - 130 - 24, y - 24, 48, 48);
     if (counter) add(counter);
     add(label(scene, cx - 130, y + 60, '●●', THEME.type.sm, css(PAINT[RED]!)));
     add(label(scene, cx, y, '+', THEME.type.md));
-    sq(cx + 130, y, THEME.emptyPixel);
-    sq(cx + 130, y, PAINT[RED]!, 0.3);
+    cellAt(g, cx + 130, y, 48, RED, 0);
     drawFilm(g, cx + 130 - 24, y - 24, 48, 48, BLUE);
     add(label(scene, cx + 115, y + 60, '■', THEME.type.sm, css(PAINT[BLUE]!)));
     add(label(scene, cx + 145, y + 60, '●', THEME.type.sm, css(PAINT[RED]!)));
   } else if (id === 'iceTunnel') {
     // The pair of stage 45 (#270): an iced red pixel (two red hits) beside a stretch of belt under a tunnel (no shot there).
     const y = y0 + 180;
-    sq(cx - 140, y, THEME.emptyPixel);
-    sq(cx - 140, y, PAINT[RED]!, 0.3);
+    cellAt(g, cx - 140, y, 48, RED, 0);
     drawIce(g, cx - 140 - 24, y - 24, 48, 48);
     const counter = iceCounter(scene, cx - 140 - 24, y - 24, 48, 48);
     if (counter) add(counter);
@@ -92,13 +85,12 @@ export function drawTipArt(
     // The pair of stage 47 (#272): a "?" beside a red pixel (finish the red one, the "?" opens) + a red pixel under a
     // blue film (a blue hit tears it, then red paints it).
     const y = y0 + 180;
-    sq(cx - 175, y, PAINT[RED]!, 0.3);
+    cellAt(g, cx - 175, y, 48, RED, 0);
     sq(cx - 115, y, THEME.hidden);
     add(label(scene, cx - 115, y, '?', THEME.type.md, '#ffffff'));
     add(label(scene, cx - 145, y + 60, '●→?', THEME.type.sm, css(PAINT[RED]!)));
     add(label(scene, cx - 20, y, '+', THEME.type.md));
-    sq(cx + 130, y, THEME.emptyPixel);
-    sq(cx + 130, y, PAINT[RED]!, 0.3);
+    cellAt(g, cx + 130, y, 48, RED, 0);
     drawFilm(g, cx + 130 - 24, y - 24, 48, 48, BLUE);
     add(label(scene, cx + 115, y + 60, '■', THEME.type.sm, css(PAINT[BLUE]!)));
     add(label(scene, cx + 145, y + 60, '●', THEME.type.sm, css(PAINT[RED]!)));
@@ -106,7 +98,7 @@ export function drawTipArt(
     // The pair of stage 49 (#274): a "?" beside a red pixel (finish the red one, the "?" opens) + a stretch of belt
     // under a tunnel (no shot there).
     const y = y0 + 180;
-    sq(cx - 195, y, PAINT[RED]!, 0.3);
+    cellAt(g, cx - 195, y, 48, RED, 0);
     sq(cx - 135, y, THEME.hidden);
     add(label(scene, cx - 135, y, '?', THEME.type.md, '#ffffff'));
     add(label(scene, cx - 165, y + 60, '●→?', THEME.type.sm, css(PAINT[RED]!)));
@@ -122,14 +114,12 @@ export function drawTipArt(
     // The finale of stage 50 (#275): the four obstacles of the pairs side by side, an iced pixel, a pixel under a film,
     // a "?" and a stretch of belt under a tunnel; each keeps its own rule.
     const y = y0 + 180;
-    sq(cx - 190, y, THEME.emptyPixel);
-    sq(cx - 190, y, PAINT[RED]!, 0.3);
+    cellAt(g, cx - 190, y, 48, RED, 0);
     drawIce(g, cx - 190 - 24, y - 24, 48, 48);
     const counter = iceCounter(scene, cx - 190 - 24, y - 24, 48, 48);
     if (counter) add(counter);
     add(label(scene, cx - 190, y + 60, '●●', THEME.type.sm, css(PAINT[RED]!)));
-    sq(cx - 100, y, THEME.emptyPixel);
-    sq(cx - 100, y, PAINT[RED]!, 0.3);
+    cellAt(g, cx - 100, y, 48, RED, 0);
     drawFilm(g, cx - 100 - 24, y - 24, 48, 48, BLUE);
     add(label(scene, cx - 100, y + 60, '■●', THEME.type.sm, css(PAINT[BLUE]!)));
     sq(cx - 10, y, THEME.hidden);
@@ -175,13 +165,12 @@ export function drawTipArt(
   } else if (id === 'hidden') {
     // "?" next to a pixel: finish the neighbour, the colour shows.
     const y = y0 + 200;
-    sq(cx - 200, y, PAINT[RED]!, 0.3);
+    cellAt(g, cx - 200, y, 48, RED, 0);
     sq(cx - 140, y, THEME.hidden);
     add(label(scene, cx - 140, y, '?', THEME.type.md, '#ffffff'));
     add(label(scene, cx - 30, y, '→', THEME.type.lg));
-    sq(cx + 80, y, PAINT[RED]!);
-    sq(cx + 140, y, THEME.emptyPixel);
-    sq(cx + 140, y, PAINT[BLUE]!, 0.3);
+    cellAt(g, cx + 80, y, 48, RED, RED);
+    cellAt(g, cx + 140, y, 48, BLUE, 0);
   } else if (id === 'stone') {
     // Two lanes through the same stone and pixel (#147). Top: the drop from the left bursts on the stone and the pixel
     // behind stays unpainted (✕). Bottom: the drop from the right meets the pixel first and paints it.
@@ -193,11 +182,10 @@ export function drawTipArt(
     drawStone(g, stoneX - 24, ya - 24, 48, 48);
     g.fillStyle(THEME.stoneDark, 1);
     [[-30, -10, 4], [-34, 6, 3], [-28, 16, 2]].forEach(([dx, dy, r]) => g.fillCircle(stoneX + dx!, ya + dy!, r!));
-    sq(pixelX, ya, THEME.emptyPixel);
-    sq(pixelX, ya, PAINT[RED]!, 0.3);
+    cellAt(g, pixelX, ya, 48, RED, 0, false); // the ✕ takes the middle
     add(label(scene, pixelX, ya, '✕', THEME.type.md, THEME.inkCss));
     drawStone(g, stoneX - 24, yb - 24, 48, 48);
-    sq(pixelX, yb, PAINT[RED]!);
+    cellAt(g, pixelX, yb, 48, RED, RED);
     add(label(scene, cx + 90, yb, '←●', THEME.type.sm, css(PAINT[RED]!)));
   } else if (id === 'queue') {
     // A column shows three buckets and two tabs under them (#288): two more wait behind them, out of sight.
@@ -238,7 +226,7 @@ export function drawTipArt(
     };
     bucket(cx - 240, '4');
     add(label(scene, cx - 180, y, '→', THEME.type.md));
-    [0, 1, 2].forEach((k) => sq(cx - 122 + k * 54, y, PAINT[RED]!));
+    [0, 1, 2].forEach((k) => cellAt(g, cx - 122 + k * 54, y, 48, RED, RED));
     add(label(scene, cx - 6, y, '→', THEME.type.md));
     bucket(cx + 64, '1');
     drop(cx + 94, '1');
