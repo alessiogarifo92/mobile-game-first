@@ -4,13 +4,15 @@ import { panelArmed } from '../core/panelInput';
 import type { Level } from '../core/level';
 import { brownWedges } from '../core/brownPixel';
 import { iceBadge, iceGlints } from '../core/ice';
-import { FILM_DISC, filmDashes, filmGlyph } from '../core/film';
+import { FILM_DISC, filmDashes, filmGlyph, type FilmGlyph } from '../core/film';
 import type { TunnelRoof } from '../core/tunnel';
-import { PRIMARIES, type Primary } from '../core/colors';
+import { BROWN, PRIMARIES, isComplete, type Primary } from '../core/colors';
 import { MURAL_SIDE, TILE_CELLS, tileCells } from '../core/mural';
 import { dashSegments, dropLabelY, dropOutline } from '../core/marks';
 import type { Point } from '../core/brownPixel';
-import { MURAL_PAINT, PAINT, THEME, contrast } from './theme';
+import { cellSigns } from '../core/cellSigns';
+import { MURAL_PAINT, PAINT, THEME, TINT, YELLOW_DONE_SIGN, contrast, fontRole } from './theme';
+import { density, viewHeight } from './view';
 
 export interface ButtonOptions {
   fill?: number;
@@ -47,6 +49,14 @@ export function onTap(scene: Phaser.Scene, zone: Phaser.GameObjects.Zone, onClic
   });
 }
 
+/**
+ * Style of a canvas text: a bundled font, drawn at the canvas's own resolution so the zoomed camera shows it sharp (#308).
+ */
+export function textStyle(scene: Phaser.Scene, role: 'head' | 'body', size: number, color: string): Phaser.Types.GameObjects.Text.TextStyle {
+  const { family, weight } = THEME.font[role];
+  return { fontFamily: family, fontStyle: weight, fontSize: `${size}px`, color, resolution: density(scene) };
+}
+
 /** Pill button: rounded rect + label + hit zone. Returns the container so callers can show/hide it. */
 export function button(
   scene: Phaser.Scene,
@@ -62,12 +72,7 @@ export function button(
   g.fillStyle(opts.fill ?? THEME.ink, 1);
   g.fillRoundedRect(-w / 2, -h / 2, w, h, h / 2);
   const text = scene.add
-    .text(0, 0, label, {
-      fontFamily: THEME.font,
-      fontSize: `${opts.size ?? THEME.type.md}px`,
-      fontStyle: 'bold',
-      color: opts.color ?? '#ffffff',
-    })
+    .text(0, 0, label, textStyle(scene, 'head', opts.size ?? THEME.type.md, opts.color ?? '#ffffff'))
     .setOrigin(0.5);
   // Touch area is at least 88 logical units (44 px on a 360 px wide phone) even when the drawing is smaller.
   const touch = opts.minTouch ?? MIN_TOUCH;
@@ -85,17 +90,17 @@ export function label(
   text: string,
   size: number = THEME.type.md,
   color: string = THEME.inkCss,
-  bold = true,
+  emphasis = true,
 ): Phaser.GameObjects.Text {
   return scene.add
-    .text(x, y, text, { fontFamily: THEME.font, fontSize: `${size}px`, fontStyle: bold ? 'bold' : 'normal', color, align: 'center' })
+    .text(x, y, text, { ...textStyle(scene, fontRole(text, size, emphasis), size, color), align: 'center' })
     .setOrigin(0.5);
 }
 
 /** Paints a background over the whole screen with the camera at the origin: play-space y runs 0 → screen height. */
 export function screenBackground(scene: Phaser.Scene, color: number, alpha = 1): Phaser.GameObjects.Rectangle {
   scene.cameras.main.setScroll(0, 0);
-  return scene.add.rectangle(0, 0, VIEW.width, scene.scale.height, color, alpha).setOrigin(0);
+  return scene.add.rectangle(0, 0, VIEW.width, viewHeight(scene), color, alpha).setOrigin(0);
 }
 
 /** Progress bar: a belt-coloured track filled to `fraction` with `color` (the numbers go in a label beside it). */
@@ -123,17 +128,29 @@ export function lockIcon(g: Phaser.GameObjects.Graphics, x: number, y: number, s
   g.fillRoundedRect(x - w / 2, y + size / 2 - body, w, body, size * 0.1);
 }
 
-/** Key centred on (x, y), `size` wide: a ring bow and a toothed shaft, the partner shape of `lockIcon`. */
-export function keyIcon(g: Phaser.GameObjects.Graphics, x: number, y: number, size: number, color: number = THEME.ink): void {
+/**
+ * Key centred on (x, y), `size` wide: a ring bow and a toothed shaft, the partner shape of `lockIcon`. `halo` is the
+ * width of a paper outline around it, for a key that sits on a cell's colour signs (#308).
+ */
+export function keyIcon(g: Phaser.GameObjects.Graphics, x: number, y: number, size: number, color: number = THEME.ink, halo = 0): void {
   const bow = size * 0.22;
   const left = x - size / 2 + bow;
-  g.lineStyle(Math.max(size * 0.12, 1.5), color, 1);
-  g.strokeCircle(left, y, bow);
-  g.fillStyle(color, 1);
+  const line = Math.max(size * 0.12, 1.5);
   const shaft = Math.max(size * 0.13, 1.5);
-  g.fillRect(left + bow, y - shaft / 2, size / 2 + x - left - bow, shaft);
-  g.fillRect(x + size * 0.28, y, shaft, size * 0.22);
-  g.fillRect(x + size * 0.1, y, shaft, size * 0.16);
+  const draw = (fill: number, grow: number) => {
+    const bar = (bx: number, by: number, w: number, h: number) => g.fillRect(bx - grow, by - grow, w + 2 * grow, h + 2 * grow);
+    g.lineStyle(line + 2 * grow, fill, 1);
+    g.strokeCircle(left, y, bow);
+    g.fillStyle(fill, 1);
+    bar(left + bow, y - shaft / 2, size / 2 + x - left - bow, shaft);
+    bar(x + size * 0.28, y, shaft, size * 0.22);
+    bar(x + size * 0.1, y, shaft, size * 0.16);
+  };
+  if (halo > 0) {
+    draw(THEME.paper, halo);
+    g.fillCircle(left, y, bow); // the ring's hole too: a sign seen through it reads as part of the key
+  }
+  draw(color, 0);
 }
 
 /** A level's picture fitted in a `size` square at (x, y): painted, or as a silhouette in the empty-pixel colour. */
@@ -146,6 +163,37 @@ export function drawPicture(g: Phaser.GameObjects.Graphics, level: Level, x: num
     g.fillStyle(painted ? PAINT[target]! : THEME.emptyPixel, 1);
     g.fillRect(ox + (i % level.width) * cell, oy + Math.floor(i / level.width) * cell, Math.ceil(cell), Math.ceil(cell));
   });
+}
+
+function drawGlyph(g: Phaser.GameObjects.Graphics, glyph: FilmGlyph, fill: number): void {
+  g.fillStyle(fill, 1);
+  if (glyph.kind === 'circle') g.fillCircle(glyph.x, glyph.y, glyph.r);
+  else if (glyph.kind === 'square') g.fillRect(glyph.x, glyph.y, glyph.size, glyph.size);
+  else g.fillPoints(vec(glyph.points), true);
+}
+
+/**
+ * One pixel of the picture (#308), the same on the board, the tips, the legend and How to play. Still to paint: a light
+ * tint of its final colour with a shape per primary it needs; a mix that got one colour fills its upper-left half with
+ * it (a brown pixel, its wedges). Finished: plain paint, and yellow keeps one triangle. `signs` false draws no shapes:
+ * the finished picture of a won level, or a pixel whose middle holds something else.
+ */
+export function drawCell(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number, target: number, paint: number, signs = true): void {
+  const done = isComplete(target, paint);
+  g.fillStyle(done ? PAINT[target]! : TINT[target]!, 1);
+  g.fillRoundedRect(x, y, w, h, THEME.radius.cell);
+  if (!done && target === BROWN) brownPixel(g, x, y, w, h, paint);
+  else if (!done && paint) {
+    g.fillStyle(PAINT[paint]!, 1);
+    g.fillTriangle(x, y, x + w, y, x, y + h);
+  }
+  if (!signs) return;
+  for (const s of cellSigns(target, paint, x, y, w, h)) drawGlyph(g, s.glyph, done ? YELLOW_DONE_SIGN : PAINT[s.color]!);
+}
+
+/** `drawCell` for the illustrations: a square pixel `size` wide centred on (cx, cy). */
+export function cellAt(g: Phaser.GameObjects.Graphics, cx: number, cy: number, size: number, target: number, paint: number, signs = true): void {
+  drawCell(g, cx - size / 2, cy - size / 2, size, size, target, paint, signs);
 }
 
 /**

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MIN_TOUCH_PX, SLOT_HIT_PAD, VIEW, computeLayout, inflate, slotAt, type Rect } from '../src/core/layout';
-import { MAX_SCREEN_HEIGHT, relayoutAction, screenHeight } from '../src/core/screen';
+import { MAX_DENSITY, MAX_SCREEN_HEIGHT, canvasSize, densityOff, logicalHeight, relayoutAction, screenHeight } from '../src/core/screen';
 
 /** Window sizes (CSS px) of the device matrix in issue #62. */
 const WINDOWS: [string, number, number][] = [
@@ -127,5 +127,54 @@ describe('relayoutAction', () => {
   it('rebuilds right away when nothing is in progress, and waits during a level', () => {
     expect(relayoutAction(1280, 1500, true)).toBe('apply');
     expect(relayoutAction(1280, 1500, false)).toBe('wait');
+  });
+
+  it('also rebuilds, with the same care, when the game would only look blurred', () => {
+    expect(relayoutAction(1280, 1280, true, true)).toBe('apply');
+    expect(relayoutAction(1280, 1280, false, true)).toBe('wait');
+  });
+});
+
+describe('canvasSize (#308)', () => {
+  it('has one canvas pixel per screen pixel on phones', () => {
+    expect(canvasSize(360, 800, 3)).toEqual({ width: 1080, height: 2400 });
+    expect(canvasSize(412, 915, 2.625).width).toBe(Math.round(412 * 2.625));
+  });
+
+  it('is never coarser than the logical size nor finer than the cap', () => {
+    expect(canvasSize(320, 568, 1)).toEqual({ width: 720, height: 1280 });
+    expect(canvasSize(412, 915, 4).width).toBe(720 * MAX_DENSITY);
+  });
+
+  it('counts the width the game is really shown at: a tablet fits it by height', () => {
+    // 1024 x 1366 at 2x: 1280 logical units in 1366 px, so 768 px wide.
+    expect(canvasSize(1024, 1366, 1.5).width).toBe(Math.round(((1366 * 720) / 1280) * 1.5));
+    expect(canvasSize(1920, 1080, 1).width).toBe(720);
+  });
+
+  it('gives back the logical height on every window and screen', () => {
+    for (const [, w, h] of WINDOWS) {
+      for (const ratio of [1, 1.5, 2, 2.625, 3, 4]) {
+        const c = canvasSize(w, h, ratio);
+        expect(logicalHeight(c.width, c.height)).toBe(screenHeight(w, h));
+      }
+    }
+  });
+
+  it('survives a missing pixel ratio and a window with no size yet', () => {
+    for (const bad of [Number.NaN, 0, -1, undefined as unknown as number]) expect(canvasSize(800, 1700, bad)).toEqual(canvasSize(800, 1700, 1));
+    const { width, height } = canvasSize(0, 0, 3);
+    expect(width).toBe(720);
+    expect(height).toBeGreaterThanOrEqual(1280);
+    expect(logicalHeight(0, 0)).toBe(0);
+  });
+});
+
+describe('densityOff', () => {
+  it('ignores a few pixels, reports a canvas that would look blurred or waste work', () => {
+    expect(densityOff(1080, 1080)).toBe(false);
+    expect(densityOff(1060, 1080)).toBe(false);
+    expect(densityOff(720, 1080)).toBe(true);
+    expect(densityOff(1440, 1080)).toBe(true);
   });
 });

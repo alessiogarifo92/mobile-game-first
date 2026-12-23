@@ -15,6 +15,7 @@ import { REDUCED_MOTION_QUERY, prefersReducedMotion } from '../../core/motion';
 import { LEVELS, STAGES, UNIVERSES, canOpen, getProgress, levelTitle, markOf, markTip, resetTips, setLanguage, setSound, stageTitle, t, universeTitle } from '../store';
 import { PAINT, THEME } from '../theme';
 import { button, label, progressBar } from '../ui';
+import { onScreen, openView, viewHeight } from '../view';
 
 /** Most frequent target colour of a level, used to paint its node on the map once completed. */
 function dominantColor(targets: number[]): number {
@@ -66,10 +67,11 @@ export class MenuScene extends Phaser.Scene {
   }
 
   private get viewHeight(): number {
-    return this.scale.height;
+    return viewHeight(this);
   }
 
   create(data: { settings?: boolean; scroll?: number; universe?: number } = {}): void {
+    openView(this);
     const progress = getProgress();
     sfx.enabled = progress.sound;
     this.settings = null;
@@ -284,29 +286,31 @@ export class MenuScene extends Phaser.Scene {
 
   private createDrag(): void {
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
-      if (this.settings || p.y < MAP.barHeight) return;
+      const { y } = onScreen(this, p);
+      if (this.settings || y < MAP.barHeight) return;
       this.dragging = true;
       this.dragMoved = false;
       this.velocity = 0;
-      this.lastY = p.y;
+      this.lastY = y;
       this.lastT = p.event.timeStamp || this.time.now;
     });
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
       if (!this.dragging || !p.isDown) return;
-      const dy = p.y - this.lastY;
-      if (Math.abs(p.y - p.downY) > DRAG_THRESHOLD) this.dragMoved = true;
+      const { y, downY } = onScreen(this, p);
+      const dy = y - this.lastY;
+      if (Math.abs(y - downY) > DRAG_THRESHOLD) this.dragMoved = true;
       const now = p.event.timeStamp || this.time.now;
       const dt = Math.max(1, now - this.lastT);
       this.scroll = clampScroll(this.scroll - dy, this.layout, this.viewHeight);
       this.velocity = -dy / dt;
-      this.lastY = p.y;
+      this.lastY = y;
       this.lastT = now;
       this.applyScroll();
     });
     this.input.on('pointerup', (p: Phaser.Input.Pointer) => {
       const tapped = this.dragging && !this.dragMoved;
       this.endDrag();
-      if (tapped) this.tapAt(p.x, p.worldY);
+      if (tapped) this.tapAt(p.worldX, p.worldY);
     });
     this.input.on('pointerupoutside', () => this.endDrag());
     // Desktop / PWA: mouse wheel and keyboard scroll the map too.

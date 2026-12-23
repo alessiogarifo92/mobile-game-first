@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { newlyCompletedStage, stageReward, stageSkin, type Skin } from '../../core/album';
 import { winPanelLayout, winPanelTop, type WinPanelLayout } from '../../core/winPanel';
-import { primariesOf } from '../../core/colors';
+import { missingPrimaries, primariesOf } from '../../core/colors';
 import { cellDone, colorShown } from '../../core/rules';
 import type { StoneEvent } from '../../core/sim';
 import { MIN_TOUCH_PX, VIEW, beltPoint, cellRect, computeLayout, contains, placeTipCard, slotAt, tipMinTouch, tipOkBand, type Layout } from '../../core/layout';
@@ -9,7 +9,6 @@ import type { Level } from '../../core/level';
 import { currentLevel } from '../../core/mapLayout';
 import { blockExample, blockerAlpha, blockerSignature, refuseSlotLaunch, unlockColors, type BlockExample } from '../../core/blocked';
 import type { Primary } from '../../core/colors';
-import { missingDots } from '../../core/brownPixel';
 import { comfortOffered } from '../../core/difficultyMark';
 import { JAM_BUTTON, JAM_CANVAS, jamPanelLayout, jamPanelTop, type JamPanelLayout } from '../../core/jamPanel';
 import { escapeKey, forecastLeftover, freeSlots, jamEscape, leftoverHint, urgentMark, type JamEscape, type LeftoverForecast, type UrgentMark } from '../../core/leftover';
@@ -44,9 +43,12 @@ import { drawSkin } from '../skins';
 import { drawTipArt, hasSharedArt } from '../tipArt';
 import { LEGEND_ICON, drawLegendIcon } from '../legendArt';
 import { legendKeys, legendRows, type LegendId } from '../../core/legend';
-import { brownPixel, button, drawDashed, drawDashedDrop, drawDrop, dropText, drawFilm, drawIce, drawTunnel, drawStone, iceCounter, keyIcon, label, lockIcon, onTap, progressBar, screenBackground } from '../ui';
+import { button, cellAt, drawDashed, drawDashedDrop, drawDrop, dropText, drawCell, drawFilm, drawIce, drawTunnel, drawStone, iceCounter, keyIcon, label, lockIcon, onTap, progressBar, screenBackground, textStyle } from '../ui';
+import { openView, unitsPerCssPixel, viewHeight } from '../view';
 
 const TICK_MS = 85;
+/** Gap left around each pixel: the paper shows as a thin line between them (#308). */
+const CELL_INSET = 1;
 const BELT_JAR = 54;
 /** Height of the leftover drop on a bucket (#293): ~24 px on a 360 px phone, with room for a two-digit number. */
 const DROP_H = 50;
@@ -168,7 +170,7 @@ export class PlayScene extends Phaser.Scene {
     const { unlocked, completed } = getProgress();
     const id = canOpen(requested) ? requested : currentLevel(unlocked, completed, LEVELS.length);
     this.level = LEVELS[id - 1] ?? LEVELS[0]!;
-    this.layout = computeLayout(this.level.width, this.level.height, this.level.slots, this.level.columns.length, this.scale.height);
+    this.layout = computeLayout(this.level.width, this.level.height, this.level.slots, this.level.columns.length, viewHeight(this));
     this.gs = createGame(this.level, { boardGap: Math.ceil((BELT_JAR + 4) / this.layout.cell) });
     this.acc = 0;
     this.texts = [];
@@ -223,6 +225,7 @@ export class PlayScene extends Phaser.Scene {
   }
 
   create(): void {
+    openView(this);
     const { layout } = this;
     screenBackground(this, THEME.bg);
 
@@ -256,7 +259,7 @@ export class PlayScene extends Phaser.Scene {
       else board.lineBetween(p.x - 20, p.y - layout.cell / 2, p.x + 20, p.y - layout.cell / 2);
     });
     board.fillStyle(THEME.paper, 1);
-    board.fillRoundedRect(layout.canvas.x - 8, layout.canvas.y - 8, layout.canvas.w + 16, layout.canvas.h + 16, THEME.radius.cell * 2);
+    board.fillRoundedRect(layout.canvas.x - 8, layout.canvas.y - 8, layout.canvas.w + 16, layout.canvas.h + 16, THEME.radius.chip);
 
     label(this, VIEW.width / 2, layout.slots[0]!.y - 20, t('level.waiting'), THEME.type.xs, THEME.subCss);
     // Belt load on the same row, at the left, under the belt entry: a strip of belt and one bucket outline per place
@@ -346,10 +349,10 @@ export class PlayScene extends Phaser.Scene {
     g.lineStyle(2, THEME.ink, 1);
     g.strokeRoundedRect(target.x - pad - 4, target.y - pad - 4, target.w + 2 * pad + 8, boxH + 8, THEME.radius.jar);
     const below = target.y - pad + boxH;
-    const hand = label(this, target.x + target.w / 2, Math.min(below + 60, this.scale.height - 90), '👆', 72);
+    const hand = label(this, target.x + target.w / 2, Math.min(below + 60, viewHeight(this) - 90), '👆', 72);
     if (!this.reducedMotion) this.tweens.add({ targets: hand, y: hand.y + 24, duration: 450, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     this.hintLayer = this.add.container(0, 0, [g, hand]).setDepth(8);
-    this.subtitle.setText(t('hint.ready')).setColor(THEME.inkCss).setFontStyle('bold').setFontSize(THEME.type.xs);
+    this.subtitle.setText(t('hint.ready')).setColor(THEME.inkCss).setFontSize(THEME.type.xs);
   }
 
   /** A resize may rebuild the level only before the first move and with no panel open. */
@@ -377,7 +380,7 @@ export class PlayScene extends Phaser.Scene {
     const pt = { x, y };
     const column = this.layout.columns.findIndex((r) => contains(r, pt));
     // Logical units per real pixel: a tap target is never smaller than 44 px, however small the screen.
-    const slot = column < 0 ? slotAt(this.layout.slots, pt, MIN_TOUCH_PX * this.scale.displayScale.x) : -1;
+    const slot = column < 0 ? slotAt(this.layout.slots, pt, MIN_TOUCH_PX * unitsPerCssPixel(this)) : -1;
     if (this.guide && !guideAllows(this.guide, column >= 0 ? column : null, this.guideTarget() ?? -1)) return;
     const wanted: Shooter | null | undefined = column >= 0 ? this.gs.queues[column]?.[0] : slot >= 0 ? this.gs.slots[slot] : null;
     if (!wanted) return;
@@ -451,7 +454,7 @@ export class PlayScene extends Phaser.Scene {
     this.guideLayer = null;
     const text = GUIDE_TEXT;
     // The text always sits on the subtitle line under the title: free space, away from the slots and the highlighted column.
-    this.subtitle.setText(t(text[next])).setColor(THEME.inkCss).setFontStyle('bold').setFontSize(THEME.type.xs);
+    this.subtitle.setText(t(text[next])).setColor(THEME.inkCss).setFontSize(THEME.type.xs);
     if (next === 'free') {
       this.guide = null;
       markTip('guide');
@@ -466,7 +469,7 @@ export class PlayScene extends Phaser.Scene {
     const g = this.add.graphics();
     g.fillStyle(THEME.ink, 0.35);
     const top = 0;
-    const bottom = this.scale.height;
+    const bottom = viewHeight(this);
     const pad = 10;
     // Dim everything except the target column.
     g.fillRect(0, top, VIEW.width, target.y - pad - top);
@@ -479,7 +482,7 @@ export class PlayScene extends Phaser.Scene {
     // The hand sits below the highlighted column: above it are the waiting slots, and over it it would hide the second bucket.
     const below = target.y - pad + boxH;
     // Never lower than the screen allows: the hand is 72 high and bobs 24 down.
-    const hand = label(this, target.x + target.w / 2, Math.min(below + 60, this.scale.height - 90), '👆', 72);
+    const hand = label(this, target.x + target.w / 2, Math.min(below + 60, viewHeight(this) - 90), '👆', 72);
     this.tweens.add({ targets: hand, y: hand.y + 24, duration: 450, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     this.guideLayer = this.add.container(0, 0, [g, hand]).setDepth(8);
     this.publish();
@@ -541,9 +544,9 @@ export class PlayScene extends Phaser.Scene {
     bg.fillStyle(THEME.bg, 1);
     bg.fillRoundedRect(x0, 0, w, h, THEME.radius.panel);
     // On a short screen the sheet shrinks to fit, centred; the ✕ keeps a full-size touch target.
-    const room = this.scale.height - 2 * THEME.space.sm;
+    const room = viewHeight(this) - 2 * THEME.space.sm;
     const scale = Math.min(1, room / h);
-    const top = Math.max(THEME.space.sm, (this.scale.height - h * scale) / 2);
+    const top = Math.max(THEME.space.sm, (viewHeight(this) - h * scale) / 2);
     const closeLocal = { x: x0 + w - pad - 30, y: 56 };
     const close = () => {
       card.destroy();
@@ -597,34 +600,31 @@ export class PlayScene extends Phaser.Scene {
       const rows: [number, number, number][] = [[RED, YELLOW, ORANGE], [YELLOW, BLUE, GREEN], [RED, BLUE, PURPLE]];
       rows.forEach(([a, b, c], i) => {
         const y = y0 + 125 + i * 56;
-        [a, b, c].forEach((col, k) => sq(cx - 126 + k * 120, y, PAINT[col]!));
+        [a, b, c].forEach((col, k) => cellAt(g, cx - 126 + k * 120, y, 48, col, col));
         inner.add(label(this, cx - 66, y, '+', THEME.type.md));
         inner.add(label(this, cx + 54, y, '=', THEME.type.md));
       });
     } else if (id === 'brown') {
       // Red + yellow + blue = brown, then a brown pixel with two of its three wedges painted: blue is missing.
       const y = y0 + 150;
-      [RED, YELLOW, BLUE, BROWN].forEach((col, k) => sq(cx - 210 + k * 120 + (k === 3 ? 20 : 0), y, PAINT[col]!));
+      [RED, YELLOW, BLUE, BROWN].forEach((col, k) => cellAt(g, cx - 210 + k * 120 + (k === 3 ? 20 : 0), y, 48, col, col));
       inner.add(label(this, cx - 150, y, '+', THEME.type.md));
       inner.add(label(this, cx - 30, y, '+', THEME.type.md));
       inner.add(label(this, cx + 100, y, '=', THEME.type.md));
       const y2 = y0 + 225;
-      sq(cx - 80, y2, THEME.emptyPixel);
-      sq(cx - 80, y2, PAINT[BROWN]!, 0.3);
-      brownPixel(g, cx - 104, y2 - 24, 48, 48, RED | YELLOW);
+      cellAt(g, cx - 80, y2, 48, BROWN, RED | YELLOW);
       inner.add(label(this, cx, y2, `${SYMBOL[BLUE]}→`, THEME.type.sm, css(PAINT[BLUE]!)));
-      sq(cx + 80, y2, PAINT[BROWN]!);
+      cellAt(g, cx + 80, y2, 48, BROWN, BROWN);
     } else if (id === 'lock') {
       // Key done → padlock opens → the pixel can be painted.
       const y = y0 + 200;
-      sq(cx - 200, y, PAINT[YELLOW]!);
+      cellAt(g, cx - 200, y, 48, YELLOW, YELLOW, false);
       keyIcon(g, cx - 200, y, 38);
       inner.add(label(this, cx - 120, y, '→', THEME.type.lg));
-      sq(cx - 40, y, PAINT[RED]!, 0.3);
+      cellAt(g, cx - 40, y, 48, RED, 0, false);
       lockIcon(g, cx - 40, y, 36);
       inner.add(label(this, cx + 40, y, '→', THEME.type.lg));
-      sq(cx + 120, y, THEME.emptyPixel);
-      sq(cx + 120, y, PAINT[RED]!, 0.3);
+      cellAt(g, cx + 120, y, 48, RED, 0);
       inner.add(label(this, cx + 200, y, '●→', THEME.type.sm, css(PAINT[RED]!)));
     } else if (id === 'covered') {
       // A "?" bucket behind the front → at the front it shows its colour.
@@ -659,28 +659,19 @@ export class PlayScene extends Phaser.Scene {
         sq(fx, y, THEME.hidden);
         inner.add(label(this, fx, y, '?', THEME.type.md, '#ffffff'));
       } else {
-        sq(fx, y, THEME.emptyPixel);
-        sq(fx, y, PAINT[f.target]!, 0.3);
+        cellAt(g, fx, y, 48, f.target, f.kind === 'pixel' ? f.paint : 0, f.kind === 'pixel');
         if (f.kind === 'locked') lockIcon(g, fx, y, 36);
-        else {
-          if (f.target === BROWN) brownPixel(g, fx - 24, y - 24, 48, 48, f.paint);
-          else if (f.paint) {
-            g.fillStyle(PAINT[f.paint]!, 1);
-            g.fillTriangle(fx - 24, y - 24, fx + 24, y - 24, fx - 24, y + 24);
-          }
-          if (f.ice) {
-            drawIce(g, fx - 24, y - 24, 48, 48);
-            const mark = iceCounter(this, fx - 24, y - 24, 48, 48);
-            if (mark) inner.add(mark);
-          }
+        else if (f.ice) {
+          drawIce(g, fx - 24, y - 24, 48, 48);
+          const mark = iceCounter(this, fx - 24, y - 24, 48, 48);
+          if (mark) inner.add(mark);
         }
       }
       g.lineStyle(5, THEME.ink, 1);
       g.strokeCircle(fx, y, 38);
       if (f.kind === 'pixel') this.unlockDots(g, f.unlock, fx, y - 38, 13, (dx, dy, s) => inner.add(label(this, dx, dy, s, 14, THEME.inkCss)));
       inner.add(label(this, cx - 20, y, '✕', THEME.type.md, THEME.inkCss));
-      sq(cx + 70, y, THEME.emptyPixel);
-      sq(cx + 70, y, PAINT[ex.behind]!, 0.3);
+      cellAt(g, cx + 70, y, 48, ex.behind, 0);
     }
     const bodyY = id === 'mixing' ? y0 + 280 : id === 'leftover' ? y0 + 250 : y0 + 290;
     const text = label(this, VIEW.width / 2, bodyY, t(`tip.${id}.body` as const, { n: this.level.beltCapacity }), THEME.type.sm, THEME.subCss, false)
@@ -695,7 +686,7 @@ export class PlayScene extends Phaser.Scene {
     const belt = this.layout.belt;
     // Docked under the belt; on short screens the card shrinks a little first, and rises over the belt only as a last
     // resort (#177). The scale is centred on the view, so the card stays centred horizontally.
-    const { top, scale } = placeTipCard(belt.y + belt.h, this.scale.height, h, THEME.space.xs);
+    const { top, scale } = placeTipCard(belt.y + belt.h, viewHeight(this), h, THEME.space.xs);
     const dismiss = () => {
       markTip(id);
       card.destroy();
@@ -755,7 +746,7 @@ export class PlayScene extends Phaser.Scene {
     const g = this.pixels;
     g.clear();
     const { targets } = this.level;
-    const inset = this.layout.cell > 30 ? 2 : 1;
+    const inset = CELL_INSET;
     targets.forEach((target, i) => {
       if (this.level.stone[i]) {
         const r = cellRect(this.layout, this.level.width, i);
@@ -777,29 +768,10 @@ export class PlayScene extends Phaser.Scene {
         this.hiddenMarks.get(i)?.destroy();
         this.hiddenMarks.delete(i);
       }
-      if (cellDone(this.level, this.gs, i)) {
-        g.fillStyle(PAINT[target]!, 1);
-        g.fillRoundedRect(x, y, w, h, THEME.radius.cell);
-        return;
-      }
-      g.fillStyle(THEME.emptyPixel, 1);
-      g.fillRoundedRect(x, y, w, h, THEME.radius.cell);
-      // Ghost of the target colour: tells the player what this pixel still needs.
-      g.fillStyle(PAINT[target]!, 0.3);
-      g.fillRoundedRect(x + w * 0.18, y + h * 0.18, w * 0.64, h * 0.64, THEME.radius.cell);
-      if (target === BROWN) brownPixel(g, x, y, w, h, paint);
-      else if (paint) {
-        // Half-mixed secondary: the received primary fills the upper-left triangle.
-        g.fillStyle(PAINT[paint]!, 1);
-        g.fillTriangle(x, y, x + w, y, x, y + h);
-      }
-      // What it still needs (#149): a dot of each missing primary, so a half-mixed pixel never reads as finished.
-      for (const d of missingDots(target, paint, x, y, w, h)) {
-        g.fillStyle(PAINT[d.color]!, 1);
-        g.fillCircle(d.x, d.y, d.r);
-        g.lineStyle(d.r > 6 ? 2 : 1.5, THEME.ink, 1);
-        g.strokeCircle(d.x, d.y, d.r);
-      }
+      // The board behind the win panel is the finished picture: no signs left on it (#308).
+      const done = cellDone(this.level, this.gs, i);
+      drawCell(g, x, y, w, h, target, done ? target : paint, this.gs.status !== 'won');
+      if (done) return;
       if (this.gs.locked[i]) {
         // Locked: the colour still shows (so the player can plan), under a veil and an ink padlock.
         g.fillStyle(THEME.paper, 0.55);
@@ -807,7 +779,7 @@ export class PlayScene extends Phaser.Scene {
         lockIcon(g, x + w / 2, y + h / 2, h * 0.72);
       } else if (this.level.keys[i]) {
         // Key: what opens the padlocks, until it is done.
-        keyIcon(g, x + w / 2, y + h / 2, w * 0.78);
+        this.drawKey(g, i);
       }
       // Film (#98): a veil of the colour that tears it off first, with a dashed border and that colour's shape.
       if (this.gs.film[i]! > 0) drawFilm(g, x, y, w, h, this.gs.film[i] as Primary);
@@ -841,7 +813,7 @@ export class PlayScene extends Phaser.Scene {
     if (this.pixelReveals.size === 0) return;
     const g = this.revealFx;
     g.clear();
-    const inset = this.layout.cell > 30 ? 2 : 1;
+    const inset = CELL_INSET;
     for (const [cell, start] of this.pixelReveals) {
       const f = pixelRevealFrame(this.time.now - start, this.reducedMotion);
       const mark = this.hiddenMarks.get(cell);
@@ -896,7 +868,7 @@ export class PlayScene extends Phaser.Scene {
   private text(x: number, y: number, value: string, size: number, color = '#ffffff'): void {
     let t = this.texts[this.textIndex];
     if (!t) {
-      t = this.add.text(0, 0, '', { fontFamily: THEME.font, fontStyle: 'bold', color }).setOrigin(0.5).setDepth(5);
+      t = this.add.text(0, 0, '', textStyle(this, 'head', THEME.type.xs, color)).setOrigin(0.5).setDepth(5);
       this.texts.push(t);
     }
     this.textIndex += 1;
@@ -1222,6 +1194,14 @@ export class PlayScene extends Phaser.Scene {
       g.strokePoints(path.map(([x, y]) => new Phaser.Math.Vector2(x, y)), false);
       drawDashed(g, path, 6, 7, THEME.ink, 3, 1, offset);
     }
+    // The threads start at the key's centre: the key goes back on top, or only its ring would show (#308).
+    for (const key of new Set(threads.map((t) => t.key))) this.drawKey(g, key);
+  }
+
+  /** The key on its pixel, outlined in paper so that it stands off the colour signs below it. */
+  private drawKey(g: Phaser.GameObjects.Graphics, cell: number): void {
+    const r = cellRect(this.layout, this.level.width, cell);
+    keyIcon(g, r.x + r.w / 2, r.y + r.h / 2, r.w * 0.76, THEME.ink, r.w * 0.05);
   }
 
   private splash(e: HitEvent): void {
@@ -1362,7 +1342,7 @@ export class PlayScene extends Phaser.Scene {
     const shade = screenBackground(this, THEME.ink, 0.45).setInteractive();
     const g = this.add.graphics();
     const w = 600;
-    const y = (this.scale.height - height) / 2;
+    const y = (viewHeight(this) - height) / 2;
     g.fillStyle(THEME.bg, 1);
     g.fillRoundedRect((VIEW.width - w) / 2, y, w, height, THEME.radius.panel);
     const t = label(this, VIEW.width / 2, y + 70, title, THEME.type.xl);
@@ -1378,7 +1358,7 @@ export class PlayScene extends Phaser.Scene {
   private showWin(): void {
     const L = this.winLayout();
     const c = this.panel(t('win.title'), L.height);
-    const top = winPanelTop(L, this.scale.height);
+    const top = winPanelTop(L, viewHeight(this));
     const size = L.pictureSize;
     const cell = Math.floor(size / Math.max(this.level.width, this.level.height));
     const ox = VIEW.width / 2 - (cell * this.level.width) / 2;
@@ -1510,7 +1490,7 @@ export class PlayScene extends Phaser.Scene {
       continueOffered: !this.gs.extraSlotUsed,
       hintOffered,
     });
-    const L = { ...layout, top: jamPanelTop(layout, this.scale.height) };
+    const L = { ...layout, top: jamPanelTop(layout, viewHeight(this)) };
     this.jamL = L;
     const c = this.panel(t('jam.title'), L.height);
     const top = L.top;
@@ -1523,7 +1503,7 @@ export class PlayScene extends Phaser.Scene {
     if (L.continue !== null) {
       c.add(button(this, VIEW.width / 2, top + L.continue, 420, JAM_BUTTON.continue, t('jam.continue'), () => {
         continueWithExtraSlot(this.gs);
-        this.layout = computeLayout(this.level.width, this.level.height, this.gs.slots.length, this.level.columns.length, this.scale.height);
+        this.layout = computeLayout(this.level.width, this.level.height, this.gs.slots.length, this.level.columns.length, viewHeight(this));
         this.drawSlotFrames();
         this.overlay?.destroy();
         this.overlay = null;
@@ -1595,7 +1575,7 @@ export class PlayScene extends Phaser.Scene {
   /** Where the win panel's buttons are; `use` only while the reward card offers "use it now". */
   private winButtons(): { next: WinPoint; second: WinPoint; use: WinPoint | null } {
     const L = this.winLayout();
-    const top = winPanelTop(L, this.scale.height);
+    const top = winPanelTop(L, viewHeight(this));
     const x = VIEW.width / 2;
     const offer = this.overlay && this.gs.status === 'won' && L.card && this.rewardButton?.name === 'skin-use';
     return { next: { x, y: top + L.next }, second: { x, y: top + L.second }, use: offer ? { x, y: top + L.card!.use } : null };
@@ -1608,7 +1588,7 @@ export class PlayScene extends Phaser.Scene {
     publishDebug({
       scene: 'play',
       offsetY: 0,
-      screenHeight: this.scale.height,
+      screenHeight: viewHeight(this),
       scrollY: this.cameras.main.scrollY,
       levelId: this.level.id,
       status: gs.status,
@@ -1638,9 +1618,9 @@ export class PlayScene extends Phaser.Scene {
       // The colours dotted on each circle (#176), and the case the blocked-lane tip draws.
       blockerUnlock: this.liveBlockers()?.unlock.map((u) => u.slice()) ?? [],
       blockedCase: this.blockedCase,
-      // Started mixed or brown pixels and the primaries their dots show (#149).
+      // Started mixed or brown pixels and the primaries their shapes show (#149).
       missing: this.level.targets.flatMap((target, i) => {
-        const colors = gs.hidden[i] ? [] : missingDots(target, gs.paint[i]!, 0, 0, 1, 1).map((d) => d.color);
+        const colors = gs.hidden[i] ? [] : missingPrimaries(target, gs.paint[i]!);
         return colors.length ? [{ cell: i, colors }] : [];
       }),
       columns: this.layout.columns,

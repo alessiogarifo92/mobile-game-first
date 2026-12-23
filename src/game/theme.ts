@@ -1,9 +1,11 @@
 import { BLUE, BROWN, GREEN, ORANGE, PURPLE, RED, YELLOW } from '../core/colors';
 
-/** Design tokens of direction A "Gouache Studio" (docs/design/README.md). The only source of style. */
+/** Design tokens of the "Gallery" direction (docs/design/README.md, #307). The only source of style. */
 export const THEME = {
   bg: 0xfff6e9,
   bgCss: '#FFF6E9',
+  /** Gallery wall (#308), behind the picture. */
+  wall: 0xefe3d0,
   paper: 0xfffdf8,
   emptyPixel: 0xf1e7d8,
   belt: 0xd9cbb4,
@@ -24,14 +26,21 @@ export const THEME = {
   /** Stone block (#95): cool grey, apart from the warm hidden cover; bevel and speckles carry it without colour. */
   stone: 0xa3a6ad,
   stoneDark: 0x5f626b,
+  /** Tin steel (#308): the body of the paint cans. */
+  steel: 0xe9ebee,
   /** Warning red (the red paint): the last free waiting slot pulses in it before a jam (#293). */
   alert: 0xe63946,
   /** Reward gold: the 'gold' skin, finished-universe skins. */
   gold: 0xffd166,
-  font: 'ui-rounded, "Nunito", "Fredoka", system-ui, sans-serif',
+  /** Bundled fonts (src/game/fonts.ts, #308): `head` for titles, numbers and buttons, `body` for everything else. */
+  font: {
+    head: { family: 'Fredoka, "Nunito", system-ui, sans-serif', weight: '600' },
+    body: { family: 'Nunito, system-ui, sans-serif', weight: '700' },
+  },
   type: { xs: 24, sm: 28, md: 36, lg: 48, xl: 64 },
   space: { xs: 8, sm: 16, md: 24, lg: 32, xl: 48 },
-  radius: { cell: 6, jar: 14, panel: 24 },
+  /** `cell`: the pixels of the picture; `chip`: boxes that hold a small picture or a number. */
+  radius: { cell: 2, chip: 12, jar: 14, panel: 24 },
 } as const;
 
 export const PAINT: Record<number, number> = {
@@ -44,6 +53,23 @@ export const PAINT: Record<number, number> = {
   /** Warm gouache brown (#94): much darker than orange and warmer than purple, so the three never blur together. */
   [BROWN]: 0x8b5a3c,
 };
+
+/**
+ * A pixel still to paint (#308): a light tint of its final colour, so the subject reads before it is finished. The mixed
+ * colours are tinted more, to stand apart from the primaries.
+ */
+export const TINT: Record<number, number> = {
+  [RED]: 0xfad6d4,
+  [YELLOW]: 0xffeec2,
+  [BLUE]: 0xd6e4f9,
+  [ORANGE]: 0xfed29f,
+  [GREEN]: 0xb9dfd1,
+  [PURPLE]: 0xd6c3ed,
+  [BROWN]: 0xd5c2b4,
+};
+
+/** The triangle a finished yellow pixel keeps (#308): a yellow is never taken for a finished orange. */
+export const YELLOW_DONE_SIGN = 0xffe49f;
 
 /** Colour-blind support: every primary also has a shape. */
 export const SYMBOL: Record<number, string> = { [RED]: '●', [YELLOW]: '▲', [BLUE]: '■' };
@@ -94,3 +120,11 @@ export const SKIN_COLORS: { own: readonly [number, number]; variants: readonly (
 export const MURAL_PAINT: Record<string, number> = {
   R: PAINT[RED]!, Y: PAINT[YELLOW]!, B: PAINT[BLUE]!, O: PAINT[ORANGE]!, G: PAINT[GREEN]!, P: PAINT[PURPLE]!, W: THEME.white, K: THEME.ink,
 };
+
+/**
+ * Which bundled font a text uses (#308): titles, buttons and bare numbers or signs in the heading font, everything else
+ * in the body font. `emphasis` false is running text, whatever its size.
+ */
+export function fontRole(text: string, size: number, emphasis = true): 'head' | 'body' {
+  return emphasis && (size >= THEME.type.md || !/\p{L}/u.test(text)) ? 'head' : 'body';
+}

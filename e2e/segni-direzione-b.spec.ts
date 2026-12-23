@@ -98,6 +98,8 @@ for (const size of [{ width: 360, height: 640 }, { width: 412, height: 915 }]) {
         const texts = (await page.evaluate(() => window.__mixBounds!())).filter((o) => o.type === 'Text').map((o) => o.text ?? '');
         expect(texts.some((t) => /^\+\d/.test(t))).toBe(false);
         expect(texts.some((t) => /^(BELT|NASTRO) /.test(t))).toBe(false);
+        // Published once the first frame is drawn, which can come after the scene has opened on a loaded machine.
+        await waitSim(page, () => (window as unknown as { __mix: { beltMarks: unknown } }).__mix.beltMarks !== null);
         const belt = await mix<{ x: number; y: number; w: number; h: number }>(page, 'beltMarks');
         expect(belt.w).toBeGreaterThan(0);
         await checkOnScreen(page, `tabs ${tag}`);

@@ -2,6 +2,10 @@
 
 ## Non rilasciato
 
+### Gallery restyle 1/6: tokens, bundled fonts, sharp drawing, yellow vs orange (#308)
+
+- Fredoka 600 and Nunito 700 (SIL OFL 1.1) ship with the game, offline included. The canvas uses the phone's real pixels, up to 1440 across. Unpainted cells have a light tint of their final colour and one sign per missing colour; finished yellow keeps a triangle, finished orange is plain, and the win screen has no signs. Direction and tokens in `docs/design/README.md`, screenshots in `docs/test-evidence/308-gallery-tokens-fonts/`.
+
 ### CI: i test e2e su 8 runner in parallelo (#305)
 
 - La suite Playwright è divisa in 8 shard bilanciati sui tempi misurati; il job finale `e2e` è verde solo se tutti gli shard lo sono. Nessun cambiamento al gioco. `scripts/ci/shards-cli.ts` controlla dai log che ogni test sia girato una volta sola e ricalcola i pesi.

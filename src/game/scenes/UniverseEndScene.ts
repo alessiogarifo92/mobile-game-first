@@ -12,6 +12,7 @@ import { PAINT, THEME } from '../theme';
 import { drawSkin } from '../skins';
 import { PANEL_ARM_MS } from '../../core/panelInput';
 import { button, drawMural, drawMuralTile, label, lockIcon, screenBackground } from '../ui';
+import { openView, viewHeight } from '../view';
 
 /** Time between two tiles joining the mural, and how long each takes to appear. */
 const TILE_STEP_MS = 24;
@@ -38,12 +39,13 @@ export class UniverseEndScene extends Phaser.Scene {
   }
 
   create(data: { universe?: number } = {}): void {
+    openView(this);
     this.universe = data.universe ?? 1;
     this.done = false;
     const info = UNIVERSES.find((u) => u.id === this.universe);
     const name = info ? universeName(getProgress().language, info.key) : '';
     screenBackground(this, THEME.bg);
-    const off = this.scale.height - VIEW.height; // extra height on tall screens
+    const off = viewHeight(this) - VIEW.height; // extra height on tall screens
     label(this, VIEW.width / 2, 90 + off / 4, t('universes.done'), THEME.type.lg);
     label(this, VIEW.width / 2, 150 + off / 4, t('universes.body', { name }), THEME.type.sm, THEME.subCss, false).setWordWrapWidth(VIEW.width - 120);
 
@@ -109,7 +111,7 @@ export class UniverseEndScene extends Phaser.Scene {
       });
     }
 
-    const by = Math.min(this.scale.height - 80, cardY + 220);
+    const by = Math.min(viewHeight(this) - 80, cardY + 220);
     button(this, VIEW.width / 2, by, 460, 88, next ? t('universes.next', { n: next.id }) : t('win.map'), () => {
       this.scene.start('menu', next ? { universe: next.id } : {});
     }, { name: 'go', armMs: PANEL_ARM_MS });
