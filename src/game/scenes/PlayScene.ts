@@ -286,7 +286,7 @@ export class PlayScene extends Phaser.Scene {
   create(): void {
     openView(this);
     const { layout } = this;
-    screenBackground(this, THEME.wall);
+    this.cameras.main.setScroll(0, 0);
     const room = this.add.graphics();
     drawRoom(room, layout, viewHeight(this));
     drawFrame(room, layout);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MIN_TOUCH, MIN_TOUCH_PX, VIEW, beltPoint, cellRect, computeLayout, contains, handSpot, placeTipCard, tipMinTouch, tipOkBand } from '../src/core/layout';
+import { MIN_TOUCH, MIN_TOUCH_PX, VIEW, around, beltPoint, cellRect, clipTo, computeLayout, contains, handSpot, placeTipCard, tipMinTouch, tipOkBand } from '../src/core/layout';
 
 describe('layout', () => {
   const l = computeLayout(8, 6, 3, 2);
@@ -155,5 +155,39 @@ describe('rows of buckets on a tall screen (#310)', () => {
     const l = computeLayout(16, 16, 4, 4, height);
     const sizes = [l.tins.front, l.tins.queued, l.tins.queued];
     l.queueY.slice(1).forEach((y, k) => expect(y - l.queueY[k]! - (sizes[k]! + sizes[k + 1]!) / 2).toBeGreaterThanOrEqual(14));
+  });
+});
+
+describe('still parts painted once (#310)', () => {
+  const area = (r: { w: number; h: number }) => r.w * r.h;
+  const outer = { x: 0, y: 0, w: 100, h: 80 };
+
+  it('covers everything but the hole, with no overlap', () => {
+    const hole = { x: 20, y: 10, w: 50, h: 40 };
+    const parts = around(outer, hole);
+    expect(parts.reduce((n, r) => n + area(r), 0)).toBe(area(outer) - area(hole));
+    parts.forEach((a, i) => parts.slice(i + 1).forEach((b) => {
+      const w = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+      const h = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+      expect(w > 0 && h > 0).toBe(false);
+    }));
+  });
+
+  it('cuts a shape to a rectangle', () => {
+    const triangle = [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 0, y: 100 }];
+    expect(clipTo(triangle, { x: -10, y: -10, w: 200, h: 200 })).toEqual(triangle);
+    expect(clipTo(triangle, { x: 200, y: 200, w: 10, h: 10 })).toEqual([]);
+    const corner = clipTo(triangle, { x: 0, y: 0, w: 60, h: 60 });
+    expect(corner).toHaveLength(5);
+    expect(corner).toContainEqual({ x: 60, y: 40 });
+    expect(corner).toContainEqual({ x: 40, y: 60 });
+  });
+
+  it.each([1280, 1420, 1600])('leaves the wall whole around the frame: %i high', (height) => {
+    const l = computeLayout(16, 16, 4, 4, height);
+    for (const r of around({ x: 0, y: 0, w: VIEW.width, h: l.tableY }, l.frame)) {
+      expect(r.w).toBeGreaterThan(0);
+      expect(r.h).toBeGreaterThan(0);
+    }
   });
 });

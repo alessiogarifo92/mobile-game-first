@@ -1,27 +1,34 @@
-import type Phaser from 'phaser';
-import { FRAME, VIEW, type Layout, type Rect } from '../core/layout';
+import Phaser from 'phaser';
+import { FRAME, VIEW, around, clipTo, inflate, type Layout, type Rect } from '../core/layout';
 import { drawDashed } from './ui';
 import { circlePoints } from '../core/marks';
 import { THEME } from './theme';
 
-/** The still parts of the play screen (#310): the gallery wall with the lamp and the framed picture, and the work table. */
+/**
+ * The still parts of the play screen (#310): the gallery wall with the lamp and the framed picture, and the work table.
+ * They fill the whole screen on every frame, so no large area is painted twice: nothing is drawn where something opaque
+ * goes over it. Painting them in full layers took a third of the frame's time.
+ */
 type G = Phaser.GameObjects.Graphics;
 
-/** Wall, light and lamp, then the table: everything behind the picture. */
+const fill = (g: G, r: Rect) => g.fillRect(r.x, r.y, r.w, r.h);
+
+/** Wall, light and lamp, then the table: everything around the picture's frame, which `drawFrame` fills. */
 export function drawRoom(g: G, layout: Layout, screenHeight: number): void {
   const { lamp, tableY } = layout;
   const cx = lamp.x + lamp.w / 2;
+  // Under the frame's edge only, so its round corners have the wall behind them.
+  const wall = around({ x: 0, y: 0, w: VIEW.width, h: tableY }, inflate(layout.frame, -10));
   g.fillStyle(THEME.wall, 1);
-  g.fillRect(0, 0, VIEW.width, tableY);
+  for (const r of wall) fill(g, r);
   // The light: a wide beam from the lamp to the table.
   g.fillStyle(THEME.paper, 0.65);
-  g.beginPath();
-  g.moveTo(cx - 84, lamp.y + lamp.h);
-  g.lineTo(cx + 84, lamp.y + lamp.h);
-  g.lineTo(VIEW.width, tableY);
-  g.lineTo(0, tableY);
-  g.closePath();
-  g.fillPath();
+  const top = lamp.y + lamp.h;
+  const beam = [{ x: cx - 84, y: top }, { x: cx + 84, y: top }, { x: VIEW.width, y: tableY }, { x: 0, y: tableY }];
+  for (const r of wall) {
+    const lit = clipTo(beam, r);
+    if (lit.length > 2) g.fillPoints(lit.map((p) => new Phaser.Math.Vector2(p.x, p.y)), true);
+  }
   // The lamp hangs from the top edge; on a short screen the level's name is there, so the cord is left out.
   if (layout.tall) {
     g.fillStyle(THEME.ink, 1);
@@ -46,13 +53,23 @@ export function drawRoom(g: G, layout: Layout, screenHeight: number): void {
 export function drawFrame(g: G, layout: Layout): void {
   const { canvas: c, frame: f } = layout;
   g.fillStyle(THEME.wallShadow, 0.6);
-  g.fillRoundedRect(f.x + 4, f.y + 12, f.w, f.h, 8);
+  // The shadow shows on the right and under the frame.
+  const right = f.x + f.w;
+  const bottom = f.y + f.h;
+  g.fillRoundedRect(right - 16, f.y + 12, 20, f.h - 28, { tl: 0, tr: 8, bl: 0, br: 0 });
+  g.fillRoundedRect(f.x + 4, bottom - 16, f.w, 28, { tl: 0, tr: 0, bl: 8, br: 8 });
+  const mat = inflate(c, 11);
+  const [over, under, left, beside] = around(f, mat) as [Rect, Rect, Rect, Rect];
   g.fillStyle(THEME.ink, 1);
-  g.fillRoundedRect(f.x, f.y, f.w, f.h, 8);
+  g.fillRoundedRect(over.x, over.y, over.w, over.h, { tl: 8, tr: 8, bl: 0, br: 0 });
+  g.fillRoundedRect(under.x, under.y, under.w, under.h, { tl: 0, tr: 0, bl: 8, br: 8 });
+  fill(g, left);
+  fill(g, beside);
+  const sheet = inflate(c, 5);
   g.fillStyle(THEME.gold, 1);
-  g.fillRect(c.x - 11, c.y - 11, c.w + 22, c.h + 22);
+  for (const r of around(mat, sheet)) fill(g, r);
   g.fillStyle(THEME.paper, 1);
-  g.fillRect(c.x - 5, c.y - 5, c.w + 10, c.h + 10);
+  fill(g, sheet);
   g.lineStyle(5, THEME.gold, 1);
   g.fillStyle(THEME.gold, 1);
   const chevron = (x: number, y: number, dx: number, dy: number) => {

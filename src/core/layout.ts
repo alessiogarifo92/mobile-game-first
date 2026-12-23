@@ -216,6 +216,34 @@ export function cellRect(layout: Layout, width: number, cell: number): Rect {
   return { x: layout.canvas.x + x * layout.cell, y: layout.canvas.y + y * layout.cell, w: layout.cell, h: layout.cell };
 }
 
+/** The four rectangles that cover `outer` except `hole` (inside it): above, below, left and right, with no overlap. */
+export function around(outer: Rect, hole: Rect): Rect[] {
+  const right = hole.x + hole.w;
+  const bottom = hole.y + hole.h;
+  return [
+    { x: outer.x, y: outer.y, w: outer.w, h: hole.y - outer.y },
+    { x: outer.x, y: bottom, w: outer.w, h: outer.y + outer.h - bottom },
+    { x: outer.x, y: hole.y, w: hole.x - outer.x, h: hole.h },
+    { x: right, y: hole.y, w: outer.x + outer.w - right, h: hole.h },
+  ];
+}
+
+/** The part of a convex shape that lies inside `r`; empty when they do not meet. */
+export function clipTo(shape: readonly Point[], r: Rect): Point[] {
+  const sides: ((p: Point) => number)[] = [(p) => p.x - r.x, (p) => r.x + r.w - p.x, (p) => p.y - r.y, (p) => r.y + r.h - p.y];
+  let out = [...shape];
+  for (const inside of sides) {
+    out = out.flatMap((b, i) => {
+      const a = out.at(i - 1)!;
+      const da = inside(a);
+      const db = inside(b);
+      const cut = da < 0 !== db < 0 ? [{ x: a.x + ((b.x - a.x) * da) / (da - db), y: a.y + ((b.y - a.y) * da) / (da - db) }] : [];
+      return db < 0 ? cut : [...cut, b];
+    });
+  }
+  return out;
+}
+
 /** The rectangle grown by `pad` on every side (touch areas larger than what is drawn). */
 export function inflate(r: Rect, pad: number): Rect {
   return { x: r.x - pad, y: r.y - pad, w: r.w + 2 * pad, h: r.h + 2 * pad };
