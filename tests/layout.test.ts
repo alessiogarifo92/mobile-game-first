@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MIN_TOUCH, MIN_TOUCH_PX, VIEW, beltPoint, cellRect, computeLayout, contains, placeTipCard, tipMinTouch, tipOkBand } from '../src/core/layout';
+import { MIN_TOUCH, MIN_TOUCH_PX, VIEW, beltPoint, cellRect, computeLayout, contains, handSpot, placeTipCard, tipMinTouch, tipOkBand } from '../src/core/layout';
 
 describe('layout', () => {
   const l = computeLayout(8, 6, 3, 2);
@@ -122,5 +122,38 @@ describe('tipOkBand (#286)', () => {
   it('stays inside the card', () => {
     expect(tipOkBand(10, 100, 24)).toEqual({ y: 0, h: 100 });
     expect(tipOkBand(200, 100, 24)).toEqual({ y: 100, h: 0 });
+  });
+});
+
+describe('hand of the guide and of the hint (#310)', () => {
+  const HAND = 62;
+
+  it.each([[2, 1280], [4, 1280], [5, 1280], [5, 1420], [3, 1599]])('touches the front tin and leaves its number and the next bucket free: %i columns, %i high', (columns, height) => {
+    const l = computeLayout(16, 16, 4, columns, height);
+    l.columns.forEach((c) => {
+      const centre = { x: c.x + c.w / 2, y: l.queueY[0]! };
+      const r = l.tins.front / 2;
+      const at = handSpot(centre, r, HAND);
+      expect(Math.hypot(at.x - centre.x, at.y - centre.y)).toBeCloseTo(r + 6);
+      expect(at.y).toBeGreaterThan(centre.y);
+      // The fingertip is already beside the queued bucket, not over it.
+      expect(Math.abs(at.x - centre.x)).toBeGreaterThanOrEqual(l.tins.queued / 2);
+      expect(at.x + (at.side > 0 ? HAND : 0)).toBeLessThanOrEqual(VIEW.width);
+      expect(at.x - (at.side < 0 ? HAND : 0)).toBeGreaterThanOrEqual(0);
+    });
+  });
+
+  it('comes from the left only when the right has no room', () => {
+    expect(handSpot({ x: 100, y: 0 }, 50, HAND).side).toBe(1);
+    expect(handSpot({ x: 660, y: 0 }, 50, HAND)).toMatchObject({ side: -1 });
+    expect(handSpot({ x: 660, y: 0 }, 50, HAND).x).toBeLessThan(660);
+  });
+});
+
+describe('rows of buckets on a tall screen (#310)', () => {
+  it.each([1420, 1500, 1600, 1700])('keeps a clear gap between the rows: %i high', (height) => {
+    const l = computeLayout(16, 16, 4, 4, height);
+    const sizes = [l.tins.front, l.tins.queued, l.tins.queued];
+    l.queueY.slice(1).forEach((y, k) => expect(y - l.queueY[k]! - (sizes[k]! + sizes[k + 1]!) / 2).toBeGreaterThanOrEqual(14));
   });
 });

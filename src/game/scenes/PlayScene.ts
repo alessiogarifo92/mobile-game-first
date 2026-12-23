@@ -4,7 +4,7 @@ import { winPanelLayout, winPanelTop, type WinPanelLayout } from '../../core/win
 import { missingPrimaries, primariesOf } from '../../core/colors';
 import { cellDone, colorShown } from '../../core/rules';
 import type { StoneEvent } from '../../core/sim';
-import { MIN_TOUCH_PX, VIEW, beltPoint, cellRect, boardGap, computeLayout, contains, placeTipCard, HEADER_BOTTOM, slotAt, tipMinTouch, tipOkBand, type Layout } from '../../core/layout';
+import { MIN_TOUCH_PX, VIEW, beltPoint, cellRect, boardGap, computeLayout, contains, handSpot, placeTipCard, HEADER_BOTTOM, slotAt, tipMinTouch, tipOkBand, type Layout } from '../../core/layout';
 import type { Level } from '../../core/level';
 import { currentLevel } from '../../core/mapLayout';
 import { blockExample, blockerAlpha, blockerSignature, refuseSlotLaunch, unlockColors, type BlockExample } from '../../core/blocked';
@@ -44,7 +44,7 @@ import { drawDropOnTin, drawMark, drawTin, drawWell, dropHeight, strokeRing, typ
 import { drawTipArt, hasSharedArt } from '../tipArt';
 import { LEGEND_ICON, drawLegendIcon } from '../legendArt';
 import { legendKeys, legendRows, type LegendId } from '../../core/legend';
-import { iconButton } from '../icons';
+import { HAND_W, drawHand, iconButton } from '../icons';
 import { drawFrame, drawNameCard, drawRoom, drawTray } from '../playArt';
 import { button, cellAt, drawDashed, drawDashedDrop, drawCell, drawFilm, drawIce, drawTunnel, drawStone, iceCounter, keyIcon, label, lockIcon, onTap, progressBar, screenBackground, textStyle, tinAt } from '../ui';
 import { openView, unitsPerCssPixel, viewHeight } from '../view';
@@ -95,7 +95,7 @@ export class PlayScene extends Phaser.Scene {
   private textIndex = 0;
   /** Pixels changed since the last redraw: several hits in one frame cost a single redraw. */
   private pixelsDirty = false;
-  private textState = new WeakMap<Phaser.GameObjects.Text, { value: string; size: number; color: string }>();
+  private textState = new WeakMap<Phaser.GameObjects.Text, { value: string; size: number; color: string; role: 'head' | 'body' }>();
   private overlay: Phaser.GameObjects.Container | null = null;
   private slotFrames!: Phaser.GameObjects.Graphics;
   private solution: ReturnType<typeof solve>['moves'] | undefined;
@@ -387,11 +387,22 @@ export class PlayScene extends Phaser.Scene {
     g.strokeRoundedRect(target.x - pad, target.y - pad, target.w + 2 * pad, boxH, THEME.radius.jar);
     g.lineStyle(2, THEME.ink, 1);
     g.strokeRoundedRect(target.x - pad - 4, target.y - pad - 4, target.w + 2 * pad + 8, boxH + 8, THEME.radius.jar);
-    const below = target.y - pad + boxH;
-    const hand = label(this, target.x + target.w / 2, Math.min(below + 60, viewHeight(this) - 90), '👆', 72).setPadding(0, 0, 0, 12);
-    if (!this.reducedMotion) this.tweens.add({ targets: hand, y: hand.y + 24, duration: 450, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    const hand = move.from === 'column' ? this.pointAtColumn(target) : this.pointAt({ x: target.x + target.w / 2, y: target.y + target.h / 2 }, target.w / 2);
     this.hintLayer = this.add.container(0, 0, [g, hand]).setDepth(8);
     this.say(t('hint.ready'));
+  }
+
+  /** The hand of the guide and of the hint: it touches the tin to tap from the gap beside it, and nods unless motion is reduced. */
+  private pointAt(centre: { x: number; y: number }, r: number): Phaser.GameObjects.Graphics {
+    const { x, y, side } = handSpot(centre, r, HAND_W);
+    const hand = this.add.graphics().setPosition(x, y);
+    drawHand(hand, side);
+    if (!this.reducedMotion) this.tweens.add({ targets: hand, x: x + side * 9, y: y + 12, duration: 450, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    return hand;
+  }
+
+  private pointAtColumn(column: { x: number; w: number }): Phaser.GameObjects.Graphics {
+    return this.pointAt({ x: column.x + column.w / 2, y: this.layout.queueY[0]! }, this.layout.tins.front / 2);
   }
 
   /** A resize may rebuild the level only before the first move and with no panel open. */
@@ -518,12 +529,9 @@ export class PlayScene extends Phaser.Scene {
     const boxH = this.layout.tabsY - target.y + 2 * pad;
     g.fillRect(target.x - pad, target.y - pad + boxH, target.w + 2 * pad, bottom - target.y + pad - boxH);
     g.lineStyle(6, THEME.white, 1);
-    g.strokeRoundedRect(target.x - pad, target.y - pad, target.w + 2 * pad, boxH, THEME.radius.jar);
-    // The hand sits below the highlighted column: above it are the waiting slots, and over it it would hide the second bucket.
-    const below = target.y - pad + boxH;
-    // Never lower than the screen allows: the hand is 72 high and bobs 24 down.
-    const hand = label(this, target.x + target.w / 2, Math.min(below + 60, viewHeight(this) - 90), '👆', 72).setPadding(0, 0, 0, 12);
-    this.tweens.add({ targets: hand, y: hand.y + 24, duration: 450, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    // The hole in the shade is square: a small corner keeps the frame over it.
+    g.strokeRoundedRect(target.x - pad, target.y - pad, target.w + 2 * pad, boxH, 6);
+    const hand = this.pointAtColumn(target);
     this.guideLayer = this.add.container(0, 0, [g, hand]).setDepth(8);
     this.publish();
   }
@@ -894,7 +902,7 @@ export class PlayScene extends Phaser.Scene {
   }
 
   /** Pooled text. Phaser re-rasterises and re-uploads a text on every setText/setFontSize/setColor, so only changes are applied. */
-  private text(x: number, y: number, value: string, size: number, color = '#ffffff', originX = 0.5): Phaser.GameObjects.Text {
+  private text(x: number, y: number, value: string, size: number, color = '#ffffff', originX = 0.5, role: 'head' | 'body' = 'head'): Phaser.GameObjects.Text {
     let t = this.texts[this.textIndex];
     if (!t) {
       t = this.add.text(0, 0, '', textStyle(this, 'head', THEME.type.xs, color)).setOrigin(0.5).setDepth(5);
@@ -903,10 +911,11 @@ export class PlayScene extends Phaser.Scene {
     this.textIndex += 1;
     const shown = this.textState.get(t);
     t.setVisible(true).setOrigin(originX, 0.5).setPosition(x, y);
+    if ((shown?.role ?? 'head') !== role) t.setStyle(textStyle(this, role, size, color));
     if (shown?.value !== value) t.setText(value);
     if (shown?.size !== size) t.setFontSize(size);
     if (shown?.color !== color) t.setColor(color);
-    this.textState.set(t, { value, size, color });
+    this.textState.set(t, { value, size, color, role });
     return t;
   }
 
@@ -1045,7 +1054,7 @@ export class PlayScene extends Phaser.Scene {
       if (!hint) continue;
       shown.push(f);
       this.hintLabels.push(hint.label);
-      this.tinTexts([drawDropOnTin(g, b.x, b.y, b.size, hint.leftover, dropHeight(b.size))]);
+      this.tinTexts([drawDropOnTin(g, b.x, b.y, b.size, hint.leftover, dropHeight(b.size), b.size === layout.tins.front ? 0.5 : undefined)]);
     }
     this.urgent = urgentMark(gs, shown);
     this.drawUrgent(this.urgent);
@@ -1160,11 +1169,11 @@ export class PlayScene extends Phaser.Scene {
     const { tray, slots } = this.layout;
     const { used, capacity } = beltLoad(this.gs);
     const cy = tray.y + tray.h / 2;
-    const gap = 14;
+    const gap = 8;
     const count = (n: number, total: number) => t('play.count', { n, total });
     const rows = (x: number, align: 0 | 1, title: string, value: string, invert = false): Phaser.GameObjects.Text[] => [
-      this.text(x, cy - 16, title, THEME.type.xs, invert ? THEME.paperCss : THEME.inkCss, align),
-      this.text(x, cy + 16, value, THEME.type.xs, invert ? THEME.paperCss : THEME.tableTextCss, align),
+      this.text(x, cy - 16, title, THEME.type.xs, invert ? THEME.paperCss : THEME.inkCss, align, 'body'),
+      this.text(x, cy + 16, value, THEME.type.xs, invert ? THEME.paperCss : THEME.tableTextCss, align, 'body'),
     ];
     rows(tray.x - gap, 1, t('play.waiting'), count(this.gs.slots.filter(Boolean).length, slots.length));
     if (this.gs.jammed.length > 0) {
@@ -1362,6 +1371,8 @@ export class PlayScene extends Phaser.Scene {
   }
 
   private showWin(): void {
+    // On a tall screen the panel covers the name card and names the picture itself.
+    if (this.layout.tall) this.nameCard.setVisible(false);
     const L = this.winLayout();
     const c = this.panel(t('win.title'), L.height);
     const top = winPanelTop(L, viewHeight(this));

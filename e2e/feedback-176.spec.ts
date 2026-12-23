@@ -73,7 +73,8 @@ for (const size of [{ width: 360, height: 640 }, { width: 412, height: 915 }]) {
       expect(ex.behind & BLUE).toBe(BLUE);
       // The refused bucket is a blue tin (#309): its sign is a drawn shape, no longer a "■" text, so it is read off the
       // screen (which shape goes with which colour: tests/tin.test.ts). The tin stands 58 units left of
-      // the arrow and the ✕ 158 right of it, times the card's scale (it shrinks on short phones).
+      // the arrow and the ✕ 158 right of it, times the card's scale (it shrinks on short phones). The
+      // ring is about 3 px wide here, so it is read at three points across: one of them is clear of its blended edges.
       expect(await texts(page)).toContain('→');
       await expect(async () => { // once the card has settled
         const all = await bounds(page);
@@ -81,8 +82,9 @@ for (const size of [{ width: 360, height: 640 }, { width: 412, height: 915 }]) {
         const at = arrow.x + arrow.w / 2;
         const k = (cross.x + cross.w / 2 - at) / 158;
         const x = at - 58 * k, y = arrow.y + arrow.h / 2;
-        const [sign, label, ring] = await colorsAt(page, [[x, y], [x - 16 * k, y], [x - 24 * k, y]]);
-        expect({ sign, label, ring }).toEqual({ sign: '#3a86ff', label: '#fffdf8', ring: '#3a86ff' });
+        const [sign, label, ...ring] = await colorsAt(page, [[x, y], [x - 16 * k, y], [x - 22 * k, y], [x - 24 * k, y], [x - 25.5 * k, y]]);
+        expect({ sign, label }).toEqual({ sign: '#3a86ff', label: '#fffdf8' });
+        expect(ring).toContain('#3a86ff');
       }).toPass({ timeout: 5000 });
       await shot(page, '02-scheda-dal-secchiello');
       expect(await dismissTip(page)).toBe('blocked');

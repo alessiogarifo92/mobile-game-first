@@ -52,13 +52,30 @@ export function drawIcon(g: Phaser.GameObjects.Graphics, id: IconId): void {
       arc(g, 1, 0, 11, -0.9, 0.9);
       arc(g, 1, 0, 21, -0.9, 0.9);
     } else {
-      // Muted: no waves and a bar across the speaker, so the state never rests on a fainter colour alone.
-      g.lineStyle(11, THEME.paper, 1);
-      g.lineBetween(-20, 22, 20, -22);
-      g.lineStyle(5, ink, 1);
-      g.lineBetween(-20, 22, 20, -22);
+      // Muted: a cross in the place of the waves, so the state never rests on a fainter colour alone.
+      g.lineBetween(8, -8, 24, 8);
+      g.lineBetween(8, 8, 24, -8);
     }
   }
+}
+
+/** Room the hand of `drawHand` takes on the side it comes from. */
+export const HAND_W = 62;
+
+/**
+ * The pointing hand of the guide and of the hint (#310), drawn in code because the emoji changes from phone to phone.
+ * The fingertip is the origin of `g`; `side` 1 is a hand that comes from the lower right, -1 from the lower left.
+ */
+export function drawHand(g: Phaser.GameObjects.Graphics, side: 1 | -1): void {
+  // x, y, w, h, corner: finger, palm, the three folded fingers, thumb. The finger points straight up; the turn is below.
+  const parts = [[-8, 0, 16, 44, 8], [-8, 32, 44, 36, 12], [6, 25, 13, 20, 6], [17, 28, 12, 18, 6], [27, 32, 10, 16, 5], [-19, 37, 20, 15, 7]] as const;
+  g.fillStyle(THEME.ink, 1);
+  for (const [x, y, w, h, r] of parts) g.fillRoundedRect(x - 4, y - 4, w + 8, h + 8, r + 4);
+  g.fillStyle(THEME.paper, 1);
+  for (const [x, y, w, h, r] of parts) g.fillRoundedRect(x, y, w, h, r);
+  g.lineStyle(3, THEME.ink, 1);
+  for (const x of [7, 18, 28]) g.lineBetween(x, 32, x, 45);
+  g.setScale(side, 1).setRotation(-side * 0.6);
 }
 
 /** A round button with a drawn icon, 44 px wide on the smallest phone. `setIcon` swaps the drawing. */

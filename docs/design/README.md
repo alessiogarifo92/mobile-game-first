@@ -65,7 +65,7 @@ Buckets are round paint tins seen from above, drawn by `drawTin` (`src/game/tin.
 |---|---|
 | Rim | steel, or the unlocked bucket style. A style draws on the rim only, never on the ring or the label |
 | Ring | the paint left, as a share of the tin's first load; it shortens clockwise from the top, and the last shot is still a visible dot |
-| Label | white, dark number, small sign of the colour (●, ▲, ■). Tins under 82 units (queue, slots, belt) put the sign above the number, so both stay readable |
+| Label | white, dark number, small sign of the colour (●, ▲, ■). Tins under 96 units (queue, slots, belt) put the sign above the number, so both stay readable |
 | Empty part of the ring | near-black steel `#2F323B` (`steelDark`), so the paint left stands off it: blue 3.7:1, red 3.1:1, yellow 7.3:1. The lighter grey of #309 reached 1.1, 1.3 and 1.8 |
 | Empty | the whole ring in that dark steel and "0", for a moment before the tin goes |
 | Will come back | white drop, ink edge, with the paint that comes back. White, so it is never read as paint in the tin |
@@ -87,6 +87,7 @@ Geometry in `computeLayout` (`src/core/layout.ts`), still parts in `src/game/pla
 | Tray | paper tray with a dashed well per waiting slot. Beside it, in words: how many wait and how many are on the belt. The belt count turns to paper on ink when the belt refuses a tap |
 | Messages | paper text on an ink strip: level hint, guide, way out of a jam |
 | Tabs | one paper tab per bucket that is not shown |
+| Hand | paper hand with an ink outline, drawn in code. It touches the bucket to tap from the gap beside the column, so it hides neither the number nor the next bucket |
 
 | Screen | Name | Rows of buckets | Messages |
 |---|---|---|---|

@@ -54,9 +54,12 @@ export function drawFrame(g: G, layout: Layout): void {
   g.fillStyle(THEME.paper, 1);
   g.fillRect(c.x - 5, c.y - 5, c.w + 10, c.h + 10);
   g.lineStyle(5, THEME.gold, 1);
+  g.fillStyle(THEME.gold, 1);
   const chevron = (x: number, y: number, dx: number, dy: number) => {
     g.lineBetween(x - dx * 6 - dy * 9, y - dy * 6 - dx * 9, x + dx * 6, y + dy * 6);
     g.lineBetween(x + dx * 6, y + dy * 6, x - dx * 6 + dy * 9, y - dy * 6 + dx * 9);
+    // Round ends: without them the two strokes leave a notch at the tip.
+    for (const [px, py] of [[x - dx * 6 - dy * 9, y - dy * 6 - dx * 9], [x + dx * 6, y + dy * 6], [x - dx * 6 + dy * 9, y - dy * 6 + dx * 9]] as const) g.fillCircle(px, py, 2.5);
   };
   const mid = 11 + (FRAME - 11) / 2;
   for (const at of [0.2, 0.5, 0.8]) {

@@ -1,3 +1,4 @@
+import { computeLayout } from '../src/core/layout';
 import { describe, expect, it } from 'vitest';
 import type Phaser from 'phaser';
 import { SKINS, UNIVERSE_SKINS, type Skin } from '../src/core/album';
@@ -12,6 +13,21 @@ import { level } from './helpers';
 
 const SIZES = [44, 60, 74, 80, 96];
 const TAU = 2 * Math.PI;
+
+describe('small tins of the play screen (#310)', () => {
+  it('put the sign above the number on the belt, in the queue and in the slots of a short screen, larger than beside it', () => {
+    for (const height of [1280, 1420, 1600]) {
+      const { tins } = computeLayout(8, 8, 4, 4, height);
+      const sizes = [tins.belt, tins.queued, ...(height === 1280 ? [tins.slot] : [])];
+      for (const size of sizes) {
+        const geo = tinGeometry(size);
+        expect(geo.compact).toBe(true);
+        expect(tinLabel(geo, 8).sign!.r).toBeGreaterThan((size / 2) * 0.11 * 1.4);
+      }
+      expect(tinGeometry(tins.front).compact).toBe(false);
+    }
+  });
+});
 
 describe('ringFraction', () => {
   it('is the share of the shots left', () => {

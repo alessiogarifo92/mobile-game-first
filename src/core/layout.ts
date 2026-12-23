@@ -104,12 +104,12 @@ export function computeLayout(
   const size = (from: number, to: number) => Math.round(from + (to - from) * grow);
 
   // The table, from the bottom edge up: tabs, the queued rows (two, or one on a short screen), the front row, the tray.
-  const front = size(108, 144);
-  const queued = tall ? size(74, 98) : 72;
+  const front = tall ? size(100, 136) : 108;
+  const queued = tall ? size(70, 92) : 72;
   const tabsY = screen - (tall ? 62 : 48);
   const lastQueued = tabsY - (tall ? 6 : 4) - queued / 2;
-  const firstQueued = tall ? lastQueued - queued - 4 : lastQueued;
-  const queueY = [firstQueued - queued / 2 - (tall ? 6 : 8) - front / 2, firstQueued, ...(tall ? [lastQueued] : [])];
+  const firstQueued = tall ? lastQueued - queued - 14 : lastQueued;
+  const queueY = [firstQueued - queued / 2 - (tall ? 16 : 8) - front / 2, firstQueued, ...(tall ? [lastQueued] : [])];
   const slotGap = slotCount > 4 ? 6 : 12;
   const slotRoom = VIEW.width - 2 * TRAY_SIDE - 2 * TRAY_PAD - (slotCount - 1) * slotGap;
   const slot = Math.min(tall ? size(96, 124) : 84, Math.floor(slotRoom / slotCount));
@@ -186,6 +186,17 @@ export function computeLayout(
     tabsY,
     tins: { belt, slot, front, queued },
   };
+}
+
+/**
+ * Where the drawn hand of the guide and of the hint touches a tin of radius `r` centred on `c` (#310): just off its
+ * lower-right rim, so the hand lies in the gap beside the column and hides neither the number nor the next bucket.
+ * On the last column it comes from the left. `side` is 1 when the hand is on the right.
+ */
+export function handSpot(c: Point, r: number, handW: number): Point & { side: 1 | -1 } {
+  const d = (r + 6) * Math.SQRT1_2;
+  const side = c.x + d + handW > VIEW.width ? -1 : 1;
+  return { x: c.x + side * d, y: c.y + d, side };
 }
 
 /** Position on the belt for a fractional lane index (wraps around). */
