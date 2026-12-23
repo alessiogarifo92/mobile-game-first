@@ -33,11 +33,11 @@ describe('win panel reveal (#178)', () => {
 });
 
 describe('jam panel hint (#151)', () => {
-  it('first jam says +1 slot works once per attempt; the second explains why only Retry is offered', () => {
+  it('first jam says the extra slot works once per attempt; the second explains why only Retry is offered', () => {
     expect(jamHintKey(false)).toBe('jam.once');
     expect(jamHintKey(true)).toBe('jam.used');
-    expect(translate('en', 'jam.once')).toContain('once per attempt');
-    expect(translate('it', 'jam.once')).toContain('una volta per tentativo');
+    expect(translate('en', 'jam.once')).toBe('one per attempt');
+    expect(translate('it', 'jam.once')).toBe('uno per tentativo');
     expect(translate('en', 'jam.used')).toContain('already used');
     expect(translate('it', 'jam.used')).toContain('già usato');
   });

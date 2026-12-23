@@ -5,7 +5,7 @@ import { STAGE_SPECS } from '../scripts/stages';
 describe('i18n', () => {
   it('defaults to English', () => {
     expect(DEFAULT_LANGUAGE).toBe('en');
-    expect(translate('en', 'win.next')).toBe('Next');
+    expect(translate('en', 'win.next')).toBe('Next painting');
   });
 
   it('every language has exactly the English keys, none empty', () => {
@@ -19,7 +19,7 @@ describe('i18n', () => {
   });
 
   it('translates to Italian', () => {
-    expect(translate('it', 'win.next')).toBe('Avanti');
+    expect(translate('it', 'win.next')).toBe('Prossimo quadro');
   });
 
   it('fills placeholders and leaves unknown ones visible', () => {
@@ -28,7 +28,7 @@ describe('i18n', () => {
   });
 
   it('falls back to English for unknown languages and to the key for unknown keys', () => {
-    expect(translate('fr', 'win.next')).toBe('Next');
+    expect(translate('fr', 'win.next')).toBe('Next painting');
     expect(translate('it', 'no.such.key')).toBe('no.such.key');
   });
 

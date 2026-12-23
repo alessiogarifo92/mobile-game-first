@@ -1,0 +1,18 @@
+[
+  { "name": "1-win-short", "title": "Vittoria sul telefono corto (360 × 640)", "shots": [
+    { "short": true, "kind": "win", "level": 83, "moves": 14, "done": 3, "title": "Livello normale", "text": "Come il disegno approvato, più compatto." },
+    { "short": true, "kind": "win", "level": 90, "moves": 21, "end": "stage", "title": "Sala finita", "text": "Sotto il nome compare il nuovo stile dei secchielli." },
+    { "short": true, "kind": "win", "level": 100, "moves": 24, "end": "universe", "title": "Universo finito", "text": "Il pulsante principale porta alla festa finale." }] },
+  { "name": "2-win-tall", "title": "Vittoria sul telefono alto (412 × 915)", "shots": [
+    { "kind": "win", "level": 83, "moves": 14, "done": 3, "title": "Livello normale", "text": "È lo stato già approvato, per confronto." },
+    { "kind": "win", "level": 90, "moves": 21, "end": "stage", "title": "Sala finita", "text": "Nuovo stile dei secchielli e link all’album." },
+    { "kind": "win", "level": 100, "moves": 24, "end": "universe", "title": "Universo finito", "text": "Il pulsante principale porta alla festa finale." }] },
+  { "name": "3-jam-short", "title": "Ingorgo sul telefono corto (360 × 640)", "shots": [
+    { "short": true, "kind": "jam", "level": 83, "seed": 69, "title": "Primo ingorgo", "text": "I due pulsanti stanno affiancati." },
+    { "short": true, "kind": "jam", "level": 434, "seed": 26, "hint": true, "comfort": true, "title": "Dopo tre sconfitte", "text": "Si aggiunge il suggerimento; “Riprova” diventa un’icona." },
+    { "short": true, "kind": "jam", "level": 83, "seed": 110, "used": true, "title": "Posto in più già usato", "text": "Resta solo “Riprova da capo”." }] },
+  { "name": "4-jam-tall", "title": "Ingorgo sul telefono alto (412 × 915)", "shots": [
+    { "kind": "jam", "level": 83, "seed": 69, "title": "Primo ingorgo", "text": "Approvato. Di nuovo c’è “uno per tentativo”." },
+    { "kind": "jam", "level": 434, "seed": 26, "hint": true, "comfort": true, "title": "Dopo tre sconfitte", "text": "Suggerimento accanto a “Riprova da capo”." },
+    { "kind": "jam", "level": 434, "seed": 151, "used": true, "hint": true, "title": "Per un pelo, posto già usato", "text": "Mancano al massimo 3 pixel." }] }
+]

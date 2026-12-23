@@ -1,10 +1,14 @@
 import Phaser from 'phaser';
 import { newlyCompletedStage, stageReward, stageSkin, type Skin } from '../../core/album';
+import type { MessageKey } from '../../core/i18n';
 import { winPanelLayout, winPanelTop, type WinPanelLayout } from '../../core/winPanel';
+import { paintCount, winScreenLayout, type WinScreenLayout } from '../../core/winScreen';
+import { jamPanelLayout as jamScreenLayout, jamReason, jamTray, type JamPanelLayout as JamScreenLayout, type JamTray } from '../../core/jamScreen';
+import { roomNumber } from '../../core/gallery';
 import { missingPrimaries, primariesOf } from '../../core/colors';
 import { cellDone, colorShown } from '../../core/rules';
 import type { StoneEvent } from '../../core/sim';
-import { MIN_TOUCH_PX, VIEW, beltPoint, cellRect, boardGap, computeLayout, contains, handSpot, placeTipCard, HEADER_BOTTOM, slotAt, tipMinTouch, tipOkBand, type Layout } from '../../core/layout';
+import { MIN_TOUCH_PX, VIEW, beltPoint, cellRect, boardGap, computeLayout, contains, handSpot, placeTipCard, HEADER_BOTTOM, slotAt, tipMinTouch, tipOkBand, type Layout, type Rect } from '../../core/layout';
 import type { Level } from '../../core/level';
 import { currentLevel } from '../../core/mapLayout';
 import { blockExample, blockerAlpha, blockerSignature, refuseSlotLaunch, unlockColors, type BlockExample } from '../../core/blocked';
@@ -34,7 +38,7 @@ import { ROOF_DEPTH, roofTies, tunnelRoof } from '../../core/tunnel';
 import { sfx } from '../audio';
 import { publishDebug } from '../debug';
 import {
-  LEVELS, UNIVERSES, canOpen, getProgress, hintAvailable, levelBand, levelHint, levelTitle, markCompleted, markOf, markTip, recordDefeat, setSkin, setSound, t, tipSeen,
+  LEVELS, STAGES, UNIVERSES, canOpen, getProgress, hintAvailable, levelBand, levelHint, levelTitle, markCompleted, markOf, markTip, recordDefeat, setSkin, setSound, stageTitle, t, tipSeen,
 } from '../store';
 import { BLUE, BROWN, GREEN, ORANGE, PURPLE, RED, YELLOW } from '../../core/colors';
 import { PAINT, SYMBOL, THEME, css } from '../theme';
@@ -45,6 +49,8 @@ import { drawTipArt, hasSharedArt } from '../tipArt';
 import { LEGEND_ICON, drawLegendIcon } from '../legendArt';
 import { legendKeys, legendRows, type LegendId } from '../../core/legend';
 import { HAND_W, drawHand, iconButton } from '../icons';
+import { drawJamTray } from '../endArt';
+import { openJam, openWin } from '../endScreens';
 import { drawFrame, drawNameCard, drawRoom, drawTray } from '../playArt';
 import { button, cellAt, drawDashed, drawDashedDrop, drawCell, drawFilm, drawIce, drawTunnel, drawStone, iceCounter, keyIcon, label, lockIcon, onTap, progressBar, screenBackground, textStyle, tinAt } from '../ui';
 import { openView, unitsPerCssPixel, viewHeight } from '../view';
@@ -72,6 +78,7 @@ const GUIDE_TEXT = { tap: 'guide.tap', watch: 'guide.watch', next: 'guide.next',
 const tinDebug = (s: Shooter) => ({ ammo: s.ammo, ring: ringFraction(s.ammo, s.start) });
 
 type WinPoint = { x: number; y: number };
+const middle = (r: Rect): WinPoint => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
 
 export class PlayScene extends Phaser.Scene {
   private level!: Level;
@@ -97,6 +104,10 @@ export class PlayScene extends Phaser.Scene {
   private pixelsDirty = false;
   private textState = new WeakMap<Phaser.GameObjects.Text, { value: string; size: number; color: string; role: 'head' | 'body' }>();
   private overlay: Phaser.GameObjects.Container | null = null;
+  /** The win screen while it shows (#311); `covered` once it hides the board, which is not drawn any more. */
+  private win: { layout: WinScreenLayout; covered: boolean } | null = null;
+  /** The jam while its panel shows (#311): the panel, and the tray on its way to the left edge. */
+  private jam: { panel: JamScreenLayout; tray: JamTray; missing: string } | null = null;
   private slotFrames!: Phaser.GameObjects.Graphics;
   private solution: ReturnType<typeof solve>['moves'] | undefined;
   private ended = false;
@@ -187,6 +198,8 @@ export class PlayScene extends Phaser.Scene {
     this.texts = [];
     this.overlay = null;
     this.jamL = null;
+    this.win = null;
+    this.jam = null;
     this.ended = false;
     this.moves = 0;
     this.solution = undefined;
@@ -268,9 +281,10 @@ export class PlayScene extends Phaser.Scene {
 
   /** Shows what there is to say, in place of the name card or, on a short screen, in the strip above the table. */
   private showMessage(): void {
-    const message = this.escapeText ?? this.message;
+    // At a jam the red label says what is missing, in this same place (#311).
+    const message = this.jam ? null : this.escapeText ?? this.message;
     const { box, text } = this.messageStrip;
-    this.nameCard.setVisible(message === null || !this.layout.tall);
+    this.nameCard.setVisible((message === null && !this.jam) || !this.layout.tall);
     text.setText(message ?? '');
     box.clear();
     if (message === null) return;
@@ -541,7 +555,8 @@ export class PlayScene extends Phaser.Scene {
    * one line), then every other sign as a small icon with its name. The game waits while it is open; ✕ closes it.
    */
   private openLegend(): void {
-    if (this.legend || this.tip || this.overlay || this.gs.status !== 'playing') return;
+    // At a jam the board is still in sight, so its signs can still be asked about (#311).
+    if (this.legend || this.tip || (!this.jam && (this.overlay || this.gs.status !== 'playing'))) return;
     const all = legendRows(this.level);
     const rows = all.filter((r) => r.here).map((r) => r.id);
     const others = all.filter((r) => !r.here).map((r) => r.id);
@@ -770,6 +785,7 @@ export class PlayScene extends Phaser.Scene {
       }
     }
     if (!this.ended && this.gs.status !== 'playing') this.finish();
+    if (this.win?.covered) return;
     if (this.pixelsDirty) {
       this.pixelsDirty = false;
       this.drawPixels();
@@ -898,7 +914,8 @@ export class PlayScene extends Phaser.Scene {
 
   private drawSlotFrames(): void {
     this.slotFrames.clear();
-    drawTray(this.slotFrames, this.layout);
+    if (this.jam) drawJamTray(this.slotFrames, this.jam.tray);
+    else drawTray(this.slotFrames, this.layout);
   }
 
   /** Pooled text. Phaser re-rasterises and re-uploads a text on every setText/setFontSize/setColor, so only changes are applied. */
@@ -977,17 +994,18 @@ export class PlayScene extends Phaser.Scene {
     // The one that found no place (#309): beside the full tray, with a red ring, where the belt load is written.
     const trayRight = layout.tray.x + layout.tray.w;
     const side = VIEW.width - trayRight;
-    const stuckTin = Math.min(layout.tins.slot, side - 40);
-    [...gs.jammed].reverse().forEach((s) => this.tin(trayRight + side / 2, layout.tray.y + layout.tray.h / 2, stuckTin, s, { mark: 'stuck' }));
+    const stuck = this.jam?.tray.stuck ?? { x: trayRight + side / 2, y: layout.tray.y + layout.tray.h / 2, size: Math.min(layout.tins.slot, side - 40) };
+    [...gs.jammed].reverse().forEach((s) => this.tin(stuck.x, stuck.y, stuck.size, s, { mark: 'stuck' }));
     const since = this.refused ? this.time.now - this.refused.at : Infinity;
     const flashing = since < REFUSE_MS;
     // Decaying side-to-side shake of whatever was tapped.
     const shake = flashing ? Math.sin(since / 25) * 8 * (1 - since / REFUSE_MS) : 0;
     this.drawKeyThreads();
-    this.drawCounts(flashing && !!this.refused?.belt);
+    if (!this.jam) this.drawCounts(flashing && !!this.refused?.belt);
     this.drawBlockers();
+    const slots = this.jam?.tray.slots ?? layout.slots;
     gs.slots.forEach((s, i) => {
-      const r = layout.slots[i];
+      const r = slots[i];
       const dx = this.refused?.slot === i ? shake : 0;
       if (s && r) this.tin(r.x + r.w / 2 + dx, r.y + r.h / 2, layout.tins.slot, s);
     });
@@ -1370,7 +1388,53 @@ export class PlayScene extends Phaser.Scene {
     return winPanelLayout(stageReward(this.completedStage, getProgress().skin) !== null);
   }
 
+  /** Whether this win has the full screen of #311 (else the earlier panel), and that screen's layout. */
+  private plainWin(): boolean {
+    return this.layout.tall && !this.completedStage && this.level.id < LEVELS.length;
+  }
+
+  private winScreenL(): WinScreenLayout {
+    return winScreenLayout({ width: this.level.width, height: this.level.height, screenHeight: viewHeight(this), reward: false, second: true });
+  }
+
+  /**
+   * The win screen (#311): no panel over the board, the finished painting under its lamp, its name, the room's ten
+   * paintings and where to go next. It covers the whole screen, so once it has faded in nothing behind it is drawn.
+   */
+  private showWinScreen(): void {
+    const { level } = this;
+    const screenHeight = viewHeight(this);
+    const layout = this.winScreenL();
+    const { completed } = getProgress();
+    const room = LEVELS.filter((l) => l.stage === level.stage).map((l) => ({ level: l, done: completed.includes(l.id) }));
+    const mark = markOf(level.id);
+    const colours = t(`map.colours.${paintCount(level.targets)}`);
+    const said = t('win.line', { colours, moves: this.moves });
+    const line = `${said[0]!.toUpperCase()}${said.slice(1)}${mark ? `, ${t(`win.mark.${mark}`)}` : ''}`;
+    const name = levelTitle(level.id);
+    const info = STAGES.find((s) => s.id === level.stage);
+    const roomText = t('win.room', { room: roomNumber(level.stage), name: info ? stageTitle(info.key) : '', n: room.filter((r) => r.done).length, total: room.length });
+    this.winText = [name, line, roomText].join('\n');
+    this.win = { layout, covered: false };
+    this.overlay = openWin(this, {
+      layout, level, screenHeight, title: t('win.title'), name, line, room, roomText,
+      next: { text: t('win.next'), onClick: () => this.scene.start('play', { levelId: level.id + 1 }) },
+      secondary: { text: t('win.map'), name: 'map', onClick: () => this.scene.start('menu', { stage: level.stage }) },
+      reducedMotion: this.reducedMotion,
+      onCovered: () => {
+        if (this.win) this.win.covered = true;
+        for (const o of this.children.list) if (o !== this.overlay) (o as unknown as Phaser.GameObjects.Components.Visible).setVisible(false);
+        this.publish();
+      },
+    });
+    this.publish();
+  }
+
   private showWin(): void {
+    if (this.plainWin()) {
+      this.showWinScreen();
+      return;
+    }
     // On a tall screen the panel covers the name card and names the picture itself.
     if (this.layout.tall) this.nameCard.setVisible(false);
     const L = this.winLayout();
@@ -1481,9 +1545,60 @@ export class PlayScene extends Phaser.Scene {
    */
   private jamL: (JamPanelLayout & { top: number }) | null = null;
 
+  /**
+   * The jam (#311): the painting, the full tray and the tin that does not fit stay in sight, the tray moves aside to make
+   * room for that tin, and a panel rises under them with the reason and the ways on.
+   */
+  private showJamScreen(): void {
+    const panel = jamScreenLayout({
+      trayBottom: this.layout.tray.y + this.layout.tray.h, screenHeight: viewHeight(this), continueOffered: !this.gs.extraSlotUsed, hintOffered: false,
+    });
+    const why = jamReason(this.gs.jammed, this.gs.slots);
+    const missing = t('jam.missing', { n: this.missingList.length });
+    const jam = { panel, tray: jamTray(this.layout, 0), missing };
+    this.jam = jam;
+    this.beltMarks = null;
+    this.showMessage();
+    this.overlay = openJam(this, {
+      panel, tray: jamTray(this.layout), screenHeight: viewHeight(this), message: this.layout.message, missing,
+      stuck: t('jam.stuck'),
+      title: t('jam.title'),
+      reason: why ? t('jam.reason', {
+        color: t(`jam.color.${why.color}` as MessageKey), n: why.shots, places: t(`jam.places.${why.slots}` as MessageKey),
+        taken: t((why.sameColor ? `jam.taken.${why.sameColor}` : 'jam.taken') as MessageKey),
+      }) : '',
+      continue: { text: t('jam.continue'), onClick: () => this.takeExtraSlot() },
+      retry: { text: t('jam.retry'), onClick: () => this.restart() },
+      reducedMotion: this.reducedMotion,
+      onRise: (k) => {
+        jam.tray = jamTray(this.layout, k);
+        this.drawSlotFrames();
+      },
+    });
+    this.publish();
+  }
+
+  /** "One more slot": the game goes on with the tin that did not fit in a new place, and the board is laid out again. */
+  private takeExtraSlot(): void {
+    continueWithExtraSlot(this.gs);
+    this.layout = computeLayout(this.level.width, this.level.height, this.gs.slots.length, this.level.columns.length, viewHeight(this));
+    this.overlay?.destroy();
+    this.overlay = null;
+    this.jamL = null;
+    this.jam = null;
+    this.drawSlotFrames();
+    this.showMessage();
+    this.ended = false;
+    this.publish();
+  }
+
   private showJam(): void {
     const n = this.missingList.length;
     const hintOffered = hintAvailable(this.level.id);
+    if (this.layout.tall && !this.gs.extraSlotUsed && !hintOffered && !nearMiss(n)) {
+      this.showJamScreen();
+      return;
+    }
     // #151: say why the panel offers "+1 slot" (once per attempt) or only "Retry"; three lines once it has been used.
     const note = label(this, VIEW.width / 2, 0, t(jamHintKey(this.gs.extraSlotUsed)), THEME.type.xs, THEME.inkCss, false);
     // #73: on a hard level, after three defeats, a line of comfort under the note (it wraps, more often in Italian).
@@ -1510,22 +1625,13 @@ export class PlayScene extends Phaser.Scene {
       tinAt(this, g, (o) => c.add(o), { x: 150, y: top + 64, size: PANEL_TIN, color: stuck.color, ammo: stuck.ammo, start: stuck.start, skin: getProgress().skin, mark: 'stuck' });
     }
     c.add(label(this, VIEW.width / 2, top + 146, t('jam.body'), THEME.type.sm, THEME.subCss, false));
-    c.add(label(this, VIEW.width / 2, top + 196, n === 1 ? t('jam.missingOne') : t('jam.missing', { n }), THEME.type.sm, THEME.inkCss, true));
-    if (L.near !== null) c.add(label(this, VIEW.width / 2, top + L.near, t('jam.nearMiss'), THEME.type.md, THEME.inkCss, true));
+    c.add(label(this, VIEW.width / 2, top + 196, t('jam.missing', { n }), THEME.type.sm, THEME.inkCss, true));
+    if (L.near !== null) c.add(label(this, VIEW.width / 2, top + L.near, t('jam.nearMiss', { missing: t('jam.missing', { n }) }), THEME.type.md, THEME.inkCss, true));
     c.add(this.missingCanvas(top + L.canvas));
     c.add(note.setY(top + L.note));
     if (comfort && L.comfort !== null) c.add(comfort.setY(top + L.comfort));
     if (L.continue !== null) {
-      c.add(button(this, VIEW.width / 2, top + L.continue, 420, JAM_BUTTON.continue, t('jam.continue'), () => {
-        continueWithExtraSlot(this.gs);
-        this.layout = computeLayout(this.level.width, this.level.height, this.gs.slots.length, this.level.columns.length, viewHeight(this));
-        this.drawSlotFrames();
-        this.overlay?.destroy();
-        this.overlay = null;
-        this.jamL = null;
-        this.ended = false;
-        this.publish();
-      }, { name: 'continue', armMs: PANEL_ARM_MS }));
+      c.add(button(this, VIEW.width / 2, top + L.continue, 420, JAM_BUTTON.continue, t('jam.continue'), () => this.takeExtraSlot(), { name: 'continue', armMs: PANEL_ARM_MS }));
     }
     // #93: a free hint, separate from the "+1 slot" ad: a new attempt on the same level, with its first move marked.
     if (L.hint !== null) {
@@ -1589,6 +1695,10 @@ export class PlayScene extends Phaser.Scene {
 
   /** Where the win panel's buttons are; `use` only while the reward card offers "use it now". */
   private winButtons(): { next: WinPoint; second: WinPoint; use: WinPoint | null } {
+    if (this.plainWin()) {
+      const { next, secondary } = this.win?.layout ?? this.winScreenL();
+      return { next: middle(next), second: middle(secondary ?? next), use: null };
+    }
     const L = this.winLayout();
     const top = winPanelTop(L, viewHeight(this));
     const x = VIEW.width / 2;
@@ -1660,7 +1770,14 @@ export class PlayScene extends Phaser.Scene {
       // The message in sight, or the level's name with its mark while the name card shows.
       subtitle: this.escapeText ?? this.message ?? this.subtitleText(),
       guideText: this.guide ? t(GUIDE_TEXT[this.guide]) : null,
-      jamButtons: jam && {
+      // #311: the win screen's parts, and the jam's panel, tray and stuck tin, for the tests that check nothing is covered.
+      winScreen: this.win && { ...this.win.layout, covered: this.win.covered },
+      jamScreen: this.jam && { panel: this.jam.panel, tray: jamTray(this.layout), missing: this.jam.missing },
+      jamButtons: this.jam ? {
+        continue: this.jam.panel.continue && middle(this.jam.panel.continue),
+        hint: this.jam.panel.hint && middle(this.jam.panel.hint),
+        retry: middle(this.jam.panel.retry),
+      } : jam && {
         continue: jam.continue === null ? null : { x: VIEW.width / 2, y: jam.top + jam.continue },
         hint: jam.hint === null ? null : { x: VIEW.width / 2, y: jam.top + jam.hint },
         retry: { x: VIEW.width / 2, y: jam.top + jam.retry },
