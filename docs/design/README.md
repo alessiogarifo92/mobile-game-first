@@ -13,7 +13,7 @@ Unica fonte di verità in codice: `src/game/theme.ts`.
 | Tela | `#FFFDF8` · pixel vuoto `#F1E7D8` |
 | Nastro | `#D9CBB4` |
 | Parete (galleria, #308) | `#EFE3D0` |
-| Latta dei secchielli (galleria, #308) | `#E9EBEE` |
+| Latta dei secchielli (galleria, #308, #309) | `#E9EBEE` · parete interna `#B9BDC5` · fondo vuoto `#8D929C` · ombra sul tavolo `#8F7F63` · coperto `#756A55`, parete `#8E8574`, riflesso `#BAB5AA` |
 | Inchiostro / accento | `#2B2D42` · testo secondario `#66637A` |
 | Rosso R | `#E63946` |
 | Giallo Y | `#FFB703` |
@@ -30,8 +30,8 @@ Unica fonte di verità in codice: `src/game/theme.ts`.
 | Tipografia | Titoli, numeri e pulsanti: Fredoka 600 · tutto il resto: Nunito 700 — nel pacchetto dal #308 (`src/game/fonts/`), quindi anche offline e nell'APK |
 | Scala tipografica | 12 / 14 / 18 / 24 / 32 px |
 | Spaziatura | 4 / 8 / 12 / 16 / 24 px |
-| Raggi | 2 celle · 12 etichette e tela · 14 secchielli · 24 pannelli (unità logiche, `THEME.radius`) · pill per i pulsanti |
-| Firma | macchia di vernice irregolare a ogni colpo; secchielli a forma di barattolo con munizioni scritte sopra |
+| Raggi | 2 celle · 12 etichette e tela · 14 colonne della coda · 24 pannelli (unità logiche, `THEME.radius`) · pill per i pulsanti |
+| Firma | macchia di vernice irregolare a ogni colpo; secchielli come barattoli tondi visti dall'alto, con munizioni scritte sull'etichetta (vedi "Tins") |
 
 ## Accessibilità (da tenere fin dall'MVP)
 - Ogni primario ha anche un simbolo sul secchiello (R = ●, Y = ▲, B = ■) per i daltonici; i pixel mostrano i simboli dei colori che mancano (dettagli in "Cells" qui sotto); il giallo tiene un triangolo anche da finito, così non si confonde con l'arancione.
@@ -57,6 +57,24 @@ Drawn by `drawCell` (`src/game/ui.ts`); which signs, where and how large is deci
 | Win screen | no signs at all: it is the finished picture |
 
 Tints: red `#FAD6D4`, yellow `#FFEEC2`, blue `#D6E4F9`, orange `#FED29F`, green `#B9DFD1`, purple `#D6C3ED`, brown `#D5C2B4`.
+
+### Tins
+Buckets are round paint tins seen from above, drawn by `drawTin` (`src/game/tin.ts`); sizes, ring and label come from `src/core/tin.ts`. Every state on one sheet: [states](309-tins/states.png), every unlockable style: [styles](309-tins/styles.png). Render them again with `node scripts/design/309-render.mjs`.
+
+| Part or state | Look |
+|---|---|
+| Rim | steel, or the unlocked bucket style. A style draws on the rim only, never on the ring or the label |
+| Ring | the paint left, as a share of the tin's first load; it shortens clockwise from the top, and the last shot is still a visible dot |
+| Label | white, dark number, small sign of the colour (●, ▲, ■). Tins under 82 units (queue, slots, belt) put the sign above the number, so both stay readable |
+| Empty | grey ring and "0", for a moment before the tin goes |
+| Will come back | white drop, ink edge, with the paint that comes back. White, so it is never read as paint in the tin |
+| Covered | brown lid ring and "?"; the colour does not show anywhere |
+| Queued | smaller, never faded |
+| Suggested | gold ring inside an ink ring |
+| Does not fit | one red ring, only at a jam: beside the slots and next to the panel's title |
+| Slots | round wells. Last free slot at risk: red ring with a dashed drop. Whole row at risk: one red outline around the row |
+
+There are no locked buckets in the game, so the mockup's padlock has no tin state.
 
 ### Sharp drawing
 The canvas has as many pixels as the phone really shows, up to 1440 across (`canvasSize` in `src/core/screen.ts`). Scenes keep working in the same 720-wide units: `openView` zooms the camera, and no scene deals with real pixels.

@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { COLOR_CODES } from '../../core/colors';
+import { COLOR_CODES, PRIMARIES, RED } from '../../core/colors';
 import { VIEW } from '../../core/layout';
 import { universeSkin, type Skin } from '../../core/album';
 import { paintedTiles } from '../../core/mural';
@@ -9,7 +9,7 @@ import { sfx } from '../audio';
 import { publishDebug } from '../debug';
 import { LEVELS, UNIVERSES, getProgress, t } from '../store';
 import { PAINT, THEME } from '../theme';
-import { drawSkin } from '../skins';
+import { drawTin } from '../tin';
 import { PANEL_ARM_MS } from '../../core/panelInput';
 import { button, drawMural, drawMuralTile, label, lockIcon, screenBackground } from '../ui';
 import { openView, viewHeight } from '../view';
@@ -72,11 +72,9 @@ export class UniverseEndScene extends Phaser.Scene {
     if (this.skin) {
       const jar = this.add.graphics();
       const jx = 130;
-      jar.fillStyle(PAINT[COLOR_CODES[info?.color ?? 'R']!]!, 1);
-      jar.fillRoundedRect(jx - 36, skinY - 36, 72, 72, THEME.radius.jar);
-      drawSkin(jar, this.skin, jx, skinY, 72);
-      jar.lineStyle(3, THEME.ink, 1);
-      jar.strokeRoundedRect(jx - 36, skinY - 36, 72, 72, THEME.radius.jar);
+      // Buckets hold only primaries: a universe of a mixed colour shows the first one in the mix.
+      const color = PRIMARIES.find((p) => p & COLOR_CODES[info?.color ?? 'R']!) ?? RED;
+      drawTin(jar, { x: jx, y: skinY, size: 80, color, skin: this.skin });
       label(this, jx + 60, skinY, t('album.newSkin'), THEME.type.xs, THEME.inkCss).setOrigin(0, 0.5).setAlign('left').setWordWrapWidth(VIEW.width - jx - 120);
     }
 

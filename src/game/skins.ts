@@ -1,134 +1,144 @@
 import type Phaser from 'phaser';
 import { BLUE, GREEN, RED, YELLOW } from '../core/colors';
+import type { Point } from '../core/brownPixel';
 import { parseSkin, type Skin } from '../core/album';
+import { around, tinGeometry } from '../core/tin';
 import { PAINT, SKIN_COLORS, THEME } from './theme';
 
+const vec = (pts: readonly Point[]) => pts.map(([x, y]) => ({ x, y })) as Phaser.Math.Vector2[];
+
 /**
- * Bucket decorations unlocked by completing stages and universes, drawn over the bucket's paint colour.
- * Patterns only: the paint colour stays readable, which is what the player needs.
+ * Bucket styles unlocked by completing stages and universes, drawn on the steel rim of a tin `size` wide centred on
+ * (0, 0) (#309). Only the rim: the paint ring and the number, which the player needs, are never touched.
  */
-export function drawSkin(g: Phaser.GameObjects.Graphics, skin: Skin, x: number, y: number, size: number, alpha = 1): void {
-  const l = x - size / 2, t = y - size / 2, s = size;
-  const a = 0.35 * alpha;
+export function drawSkin(g: Phaser.GameObjects.Graphics, skin: Skin, size: number): void {
+  const geo = tinGeometry(size);
+  const { r, inner } = geo;
+  // The rim band: its middle line and its thickness.
+  const mid = (r + inner) / 2;
+  const w = r - inner;
   const { pattern, variant } = parseSkin(skin);
   const [main, accent] = variant ? SKIN_COLORS.variants[variant - 1]! : SKIN_COLORS.own;
-  // Universe skins draw solid shapes in their palette: a thin ink edge keeps them visible on a bucket of the same colour.
-  const edge = () => g.lineStyle(Math.max(1, s * 0.025), THEME.ink, 0.5 * alpha);
+
+  const ring = (width: number, color: number) => {
+    g.lineStyle(width, color, 1);
+    g.beginPath();
+    g.arc(0, 0, mid, 0, 2 * Math.PI, false, 0.02);
+    g.strokePath();
+  };
+  const band = (color: number) => ring(w, color);
+  /** A small disc: twelve sides are enough at this size and much cheaper than Phaser's circle. */
+  const disc = ([cx, cy]: Point, radius: number, color: number) => {
+    g.fillStyle(color, 1);
+    g.fillPoints(vec(Array.from({ length: 12 }, (_, k): Point => {
+      const [dx, dy] = around(radius, k / 12);
+      return [cx + dx, cy + dy];
+    })), true);
+  };
+  /** A piece of the rim from turn `a` to turn `b`, between two depths (0 = inside, 1 = outer edge); `lean` slants it. */
+  const piece = (a: number, b: number, color: number, d0 = 0, d1 = 1, lean = 0) => {
+    const [r0, r1] = [inner + d0 * w, inner + d1 * w];
+    g.fillStyle(color, 1);
+    g.fillPoints(vec([around(r0, a), around(r0, (a + b) / 2), around(r0, b), around(r1, b + lean), around(r1, (a + b) / 2 + lean), around(r1, a + lean)]), true);
+  };
+  const each = (n: number, draw: (turn: number, k: number) => void) => {
+    for (let k = 0; k < n; k++) draw(k / n, k);
+  };
+
   switch (pattern) {
     case 'classic':
       return;
     case 'dots':
-      g.fillStyle(THEME.white, a);
-      for (const [dx, dy] of [[0.25, 0.3], [0.7, 0.25], [0.5, 0.55], [0.22, 0.78], [0.78, 0.75]]) g.fillCircle(l + dx! * s, t + dy! * s, s * 0.07);
+      band(THEME.ink);
+      each(14, (t) => disc(around(mid, t), w * 0.27, THEME.white));
       return;
     case 'stripes':
-      g.lineStyle(s * 0.07, THEME.white, a);
-      for (let k = -1; k < 3; k++) g.lineBetween(l + k * s * 0.35, t + s, l + (k + 1) * s * 0.35, t);
+      each(16, (t) => piece(t, t + 0.03, THEME.ink, 0, 1, 0.022));
       return;
     case 'spots':
-      g.fillStyle(THEME.ink, a);
-      for (const [dx, dy, r] of [[0.3, 0.35, 0.11], [0.68, 0.6, 0.13], [0.35, 0.75, 0.07]]) g.fillCircle(l + dx! * s, t + dy! * s, r! * s);
+      // Uneven on purpose: big and small spots, like an animal's coat.
+      each(11, (t, k) => disc(around(inner + w * (k % 3 === 1 ? 0.6 : 0.45), t + (k % 2) * 0.02), w * (k % 3 === 1 ? 0.22 : 0.4), THEME.hidden));
       return;
     case 'leaves':
-      g.fillStyle(PAINT[GREEN]!, 0.8 * alpha);
-      g.fillEllipse(l + s * 0.3, t + s * 0.12, s * 0.3, s * 0.14);
-      g.fillEllipse(l + s * 0.7, t + s * 0.12, s * 0.3, s * 0.14);
+      // A garland: leaves leaning in and out by turns.
+      each(12, (t, k) => {
+        const [r0, r1] = k % 2 ? [inner + w * 0.1, inner + w * 0.9] : [inner + w * 0.9, inner + w * 0.1];
+        g.fillStyle(PAINT[GREEN]!, 1);
+        g.fillPoints(vec([around(r0, t), around(r0, t + 0.032), around(mid, t + 0.052), around(r1, t + 0.066), around(r1, t + 0.034), around(mid, t + 0.014)]), true);
+      });
       return;
-    case 'waves':
-      g.lineStyle(s * 0.06, THEME.white, a);
-      for (const dy of [0.35, 0.65]) {
-        g.beginPath();
-        for (let k = 0; k <= 8; k++) {
-          const px = l + (k / 8) * s, py = t + dy * s + Math.sin(k * 1.6) * s * 0.06;
-          if (k === 0) g.moveTo(px, py);
-          else g.lineTo(px, py);
-        }
-        g.strokePath();
-      }
+    case 'waves': {
+      band(THEME.iceDark);
+      const n = 96;
+      g.lineStyle(Math.max(1.5, w * 0.26), THEME.white, 1);
+      g.strokePoints(vec(Array.from({ length: n }, (_, k) => around(mid + Math.sin((k / n) * 2 * Math.PI * 12) * w * 0.24, k / n))), true);
       return;
+    }
     case 'checks':
-      g.fillStyle(THEME.white, a);
-      for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) if ((i + j) % 2 === 0) g.fillRect(l + i * s / 4, t + j * s / 4, s / 4, s / 4);
+      band(THEME.white);
+      each(20, (t, k) => piece(t, t + 1 / 20, THEME.ink, k % 2 ? 0 : 0.5, k % 2 ? 0.5 : 1));
       return;
     case 'sprinkles': {
-      const colors = [PAINT[RED]!, PAINT[YELLOW]!, PAINT[BLUE]!, PAINT[GREEN]!, THEME.white];
-      [[0.2, 0.3], [0.55, 0.2], [0.75, 0.45], [0.3, 0.6], [0.6, 0.75], [0.2, 0.82]].forEach(([dx, dy], k) => {
-        g.fillStyle(colors[k % colors.length]!, 0.9 * alpha);
-        g.fillRect(l + dx! * s, t + dy! * s, s * 0.12, s * 0.05);
-      });
+      const colors = [PAINT[RED]!, PAINT[YELLOW]!, PAINT[BLUE]!, PAINT[GREEN]!];
+      band(THEME.white);
+      each(16, (t, k) => piece(t, t + 0.026, colors[k % 4]!, k % 2 ? 0.15 : 0.5, k % 2 ? 0.5 : 0.85, k % 3 ? 0.01 : -0.01));
       return;
     }
     case 'racing':
-      g.fillStyle(THEME.white, 0.55 * alpha);
-      g.fillRect(l + s * 0.4, t, s * 0.08, s);
-      g.fillRect(l + s * 0.52, t, s * 0.08, s);
+      band(THEME.ink);
+      ring(w * 0.3, THEME.white);
       return;
     case 'stars':
-      g.fillStyle(THEME.white, 0.6 * alpha);
-      for (const [dx, dy, r] of [[0.28, 0.3, 0.07], [0.72, 0.4, 0.05], [0.45, 0.72, 0.06]]) {
-        const cx = l + dx! * s, cy = t + dy! * s, rr = r! * s;
-        g.fillTriangle(cx - rr, cy, cx + rr, cy, cx, cy - rr * 2);
-        g.fillTriangle(cx - rr, cy, cx + rr, cy, cx, cy + rr * 2);
-      }
+      band(THEME.ink);
+      each(10, (t) => {
+        const [cx, cy] = around(mid, t);
+        g.fillStyle(THEME.gold, 1);
+        g.fillPoints(vec(Array.from({ length: 10 }, (_, k): Point => {
+          const [dx, dy] = around(w * (k % 2 ? 0.2 : 0.46), k / 10 + t);
+          return [cx + dx, cy + dy];
+        })), true);
+      });
       return;
     case 'gold':
-      g.lineStyle(s * 0.08, THEME.gold, alpha);
-      g.strokeRoundedRect(l + s * 0.06, t + s * 0.06, s * 0.88, s * 0.88, THEME.radius.jar * 0.8);
-      g.fillStyle(THEME.gold, alpha);
-      g.fillTriangle(l + s * 0.5, t + s * 0.08, l + s * 0.42, t + s * 0.22, l + s * 0.58, t + s * 0.22);
+      band(THEME.gold);
+      each(4, (t) => piece(t + 0.1, t + 0.15, THEME.white, 0.25, 0.75));
       return;
     case 'petals':
-      // Two flowers: five petals around a heart.
-      for (const [dx, dy] of [[0.28, 0.3], [0.72, 0.7]]) {
-        const cx = l + dx! * s, cy = t + dy! * s, r = s * 0.075;
-        g.fillStyle(main, alpha);
-        edge();
-        for (let k = 0; k < 5; k++) {
-          const angle = (k / 5) * Math.PI * 2 - Math.PI / 2;
-          g.fillCircle(cx + Math.cos(angle) * r * 1.3, cy + Math.sin(angle) * r * 1.3, r);
-          g.strokeCircle(cx + Math.cos(angle) * r * 1.3, cy + Math.sin(angle) * r * 1.3, r);
-        }
-        g.fillStyle(accent, alpha);
-        g.fillCircle(cx, cy, r * 0.8);
-      }
+      // Flowers of four petals around a heart, edged in ink so white and yellow ones show on the steel.
+      each(8, (t) => {
+        const petals = ([[-0.021, 0], [0.021, 0], [0, -0.2], [0, 0.2]] as const).map(([dt, dr]) => around(mid + dr * w, t + dt));
+        for (const p of petals) disc(p, w * 0.29, THEME.ink);
+        for (const p of petals) disc(p, w * 0.22, main);
+        disc(around(mid, t), w * 0.2, accent);
+      });
       return;
     case 'stamps':
-      // A postage stamp: perforated edge all round and a round postmark.
-      g.fillStyle(main, alpha);
-      for (let k = 0; k < 6; k++) {
-        const p = 0.12 + k * 0.152;
-        for (const [px, py] of [[p, 0.1], [p, 0.9], [0.1, p], [0.9, p]]) g.fillCircle(l + px! * s, t + py! * s, s * 0.035);
-      }
-      edge();
-      g.strokeCircle(l + s * 0.5, t + s * 0.5, s * 0.2);
-      g.lineStyle(s * 0.05, accent, alpha);
-      g.strokeCircle(l + s * 0.5, t + s * 0.5, s * 0.17);
+      // The perforated edge of a stamp: a row of holes in the two colours. The steel stays: a rim all of one paint
+      // would be read as the bucket's colour.
+      each(20, (t, k) => {
+        disc(around(mid, t), w * 0.38, THEME.ink);
+        disc(around(mid, t), w * 0.27, k % 2 ? accent : main);
+      });
       return;
     case 'bubbles':
       // Bubbles of three sizes, each with a highlight.
-      for (const [dx, dy, r] of [[0.3, 0.32, 0.13], [0.7, 0.5, 0.09], [0.42, 0.74, 0.07]]) {
-        const cx = l + dx! * s, cy = t + dy! * s, rr = r! * s;
-        g.fillStyle(main, 0.75 * alpha);
-        g.fillCircle(cx, cy, rr);
-        edge();
-        g.strokeCircle(cx, cy, rr);
-        g.fillStyle(accent, alpha);
-        g.fillCircle(cx - rr * 0.35, cy - rr * 0.35, rr * 0.3);
-      }
+      each(15, (t, k) => {
+        const size3 = w * [0.44, 0.24, 0.32][k % 3]!;
+        const at = around(inner + w * [0.5, 0.7, 0.4][k % 3]!, t);
+        disc(at, size3, THEME.ink);
+        disc(at, size3 * 0.76, main);
+        disc([at[0] - size3 * 0.22, at[1] - size3 * 0.22], size3 * 0.3, accent);
+      });
       return;
-    case 'orbits': {
-      // A planet on its orbit, and two small stars.
-      edge();
-      g.strokeEllipse(l + s * 0.5, t + s * 0.5, s * 0.84, s * 0.36);
-      g.lineStyle(s * 0.04, main, alpha);
-      g.strokeEllipse(l + s * 0.5, t + s * 0.5, s * 0.8, s * 0.32);
-      g.fillStyle(accent, alpha);
-      g.fillCircle(l + s * 0.82, t + s * 0.45, s * 0.09);
-      edge();
-      g.strokeCircle(l + s * 0.82, t + s * 0.45, s * 0.09);
-      g.fillStyle(main, alpha);
-      for (const [dx, dy] of [[0.25, 0.2], [0.6, 0.82]]) g.fillCircle(l + dx! * s, t + dy! * s, s * 0.04);
+    case 'orbits':
+      // An orbit all round, three planets and small stars between them.
+      ring(w * 0.5, THEME.ink);
+      ring(w * 0.26, main);
+      each(9, (t, k) => {
+        if (k % 3) return disc(around(mid, t), w * 0.24, main);
+        disc(around(mid, t), w * 0.48, THEME.ink);
+        disc(around(mid, t), w * 0.36, accent);
+      });
       return;
-    }
   }
 }

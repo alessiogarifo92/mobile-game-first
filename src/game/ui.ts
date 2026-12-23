@@ -8,10 +8,11 @@ import { FILM_DISC, filmDashes, filmGlyph, type FilmGlyph } from '../core/film';
 import type { TunnelRoof } from '../core/tunnel';
 import { BROWN, PRIMARIES, isComplete, type Primary } from '../core/colors';
 import { MURAL_SIDE, TILE_CELLS, tileCells } from '../core/mural';
-import { dashSegments, dropLabelY, dropOutline } from '../core/marks';
+import { dashSegments, dropOutline } from '../core/marks';
 import type { Point } from '../core/brownPixel';
 import { cellSigns } from '../core/cellSigns';
-import { MURAL_PAINT, PAINT, THEME, TINT, YELLOW_DONE_SIGN, contrast, fontRole } from './theme';
+import { MURAL_PAINT, PAINT, THEME, TINT, YELLOW_DONE_SIGN, fontRole } from './theme';
+import { drawTin, type TinSpec, type TinText } from './tin';
 import { density, viewHeight } from './view';
 
 export interface ButtonOptions {
@@ -349,15 +350,6 @@ export function brownPixel(g: Phaser.GameObjects.Graphics, x: number, y: number,
 
 const vec = (pts: readonly Point[]) => pts.map(([x, y]) => new Phaser.Math.Vector2(x, y));
 
-/** Paint drop (#293) `h` tall centred on (x, y): filled with the bucket's paint and rimmed, the shape that says "paint comes back". */
-export function drawDrop(g: Phaser.GameObjects.Graphics, x: number, y: number, h: number, fill: number, rim: number = THEME.ink, rimWidth = 3, alpha = 1): void {
-  const pts = vec(dropOutline(x, y, h));
-  g.fillStyle(fill, alpha);
-  g.fillPoints(pts, true);
-  g.lineStyle(rimWidth, rim, alpha);
-  g.strokePoints(pts, true);
-}
-
 /** Outline of a drop in dashes (#293): where paint would land, not paint yet. `offset` walks the dashes. */
 export function drawDashedDrop(g: Phaser.GameObjects.Graphics, x: number, y: number, h: number, color: number, alpha = 1, width = 4, offset = 0): void {
   g.lineStyle(width, color, alpha);
@@ -370,8 +362,18 @@ export function drawDashed(g: Phaser.GameObjects.Graphics, points: readonly Poin
   for (const seg of dashSegments(points, dash, gap, offset, closed)) g.strokePoints(vec(seg), false);
 }
 
-/** Where the drop's number sits, and in which ink: white or dark, whichever reads better on that paint (≥ 4.5:1 when possible). */
-export function dropText(fill: number, y: number, h: number): { y: number; color: string } {
-  const color = contrast(fill, THEME.white) >= contrast(fill, THEME.ink) ? '#FFFFFF' : THEME.inkCss;
-  return { y: dropLabelY(y, h), color };
+/** Puts the texts of a tin or a drop (#309) on an illustration; `add` takes each one into the caller's container. */
+export function tinTexts(scene: Phaser.Scene, add: (o: Phaser.GameObjects.GameObject) => void, texts: readonly TinText[]): void {
+  for (const t of texts) add(label(scene, t.x, t.y, t.value, t.size, t.color));
+}
+
+/** A tin of an illustration, with its label. */
+export function tinAt(scene: Phaser.Scene, g: Phaser.GameObjects.Graphics, add: (o: Phaser.GameObjects.GameObject) => void, spec: TinSpec): void {
+  tinTexts(scene, add, drawTin(g, spec));
+}
+
+/** Pales a tin that is out of play (it cannot board, it is not won yet): a veil of the colour behind it. */
+export function veilTin(g: Phaser.GameObjects.Graphics, x: number, y: number, size: number, color: number): void {
+  g.fillStyle(color, 0.6);
+  g.fillCircle(x, y + size * 0.03, size * 0.56);
 }

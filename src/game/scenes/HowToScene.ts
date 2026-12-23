@@ -5,10 +5,11 @@ import { VIEW } from '../../core/layout';
 import type { MessageKey } from '../../core/i18n';
 import { publishDebug } from '../debug';
 import { getProgress, t } from '../store';
-import { PAINT, SYMBOL, THEME } from '../theme';
+import { THEME } from '../theme';
 import { drawChangeIcon } from '../changeIcon';
+import { drawWell } from '../tin';
 import { TIP_ART_WIDTH, drawTipArt, hasSharedArt } from '../tipArt';
-import { button, cellAt, keyIcon, label, lockIcon, screenBackground } from '../ui';
+import { button, cellAt, keyIcon, label, lockIcon, screenBackground, tinAt } from '../ui';
 import { onScreen, openView, viewHeight } from '../view';
 
 /** Gap, in logical units, between the base dots and the "unlocked rule" dots. */
@@ -162,11 +163,7 @@ export class HowToScene extends Phaser.Scene {
 
   /** `color` null: a covered bucket, "?" on the cover colour. */
   private jar(g: Phaser.GameObjects.Graphics, x: number, y: number, color: number | null, size = 84): void {
-    g.fillStyle(color === null ? THEME.hidden : PAINT[color]!, 1);
-    g.fillRoundedRect(x - size / 2, y - size / 2, size, size, THEME.radius.jar);
-    g.lineStyle(3, THEME.ink, 1);
-    g.strokeRoundedRect(x - size / 2, y - size / 2, size, size, THEME.radius.jar);
-    label(this, x, y, color === null ? '?' : SYMBOL[color]!, size * (color === null ? 0.4 : 0.3), '#ffffff');
+    tinAt(this, g, () => {}, { x, y, size, color: color ?? RED, covered: color === null });
   }
 
   /** A pixel of the picture: finished, or (`paint` given) with only that much of its colour. */
@@ -227,8 +224,7 @@ export class HowToScene extends Phaser.Scene {
     } else if (page === 2) {
       // Waiting slots, one free.
       for (let i = 0; i < 3; i++) {
-        g.lineStyle(3, THEME.ink, 0.3);
-        g.strokeRoundedRect(cx - 105 + i * 105 - 42, 380, 84, 84, THEME.radius.jar);
+        drawWell(g, cx - 105 + i * 105, 422, 92);
       }
       this.jar(g, cx - 105, 422, YELLOW);
       this.jar(g, cx, 422, BLUE);
