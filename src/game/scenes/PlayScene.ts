@@ -14,7 +14,7 @@ import { blockExample, blockerAlpha, blockerSignature, refuseSlotLaunch, unlockC
 import type { Primary } from '../../core/colors';
 import { comfortOffered } from '../../core/difficultyMark';
 import { escapeKey, forecastLeftover, freeSlots, jamEscape, leftoverHint, urgentMark, type JamEscape, type LeftoverForecast, type UrgentMark } from '../../core/leftover';
-import { keyThreads, marchOffset, pulseAlpha, queueTabs, threadPath } from '../../core/marks';
+import { keyThreads, marchOffset, queueTabs, threadPath } from '../../core/marks';
 import { newlyCompletedUniverse } from '../../core/universeMenu';
 import {
   beltFull, beltLoad, continueWithExtraSlot, createGame, launchFromColumn, launchFromSlot, step, type GameState, type HitEvent, type Shooter,
@@ -26,7 +26,8 @@ import { solve, solveFrom, type Move } from '../../core/solver';
 import { missingCells, nearMiss } from '../../core/defeat';
 import { bannerFor, changeKey, levelChanges, unseenChanges, type DifficultyChange } from '../../core/levelChanges';
 import { defeatsOn } from '../../core/progress';
-import { REDUCED_MOTION_QUERY, prefersReducedMotion } from '../../core/motion';
+import { REDUCED_MOTION_QUERY, appearance, lidFrame, prefersReducedMotion, pulseAlpha, refusedScale, type Appearance } from '../../core/motion';
+import { TinMotion, type TinZone } from '../../core/tinMotion';
 import { pixelRevealFrame, runningReveals } from '../../core/reveal';
 import { FILM_PEEL_MS, peelFrame } from '../../core/film';
 import { ROOF_DEPTH, roofTies, tunnelRoof } from '../../core/tunnel';
@@ -50,7 +51,8 @@ import { drawFrame, drawNameCard, drawRoom, drawTray } from '../playArt';
 import { button, cellAt, drawDashed, drawDashedDrop, drawCell, drawFilm, drawIce, drawTunnel, drawStone, iceCounter, keyIcon, label, lockIcon, onTap, screenBackground, textStyle, tinAt } from '../ui';
 import { openView, unitsPerCssPixel, viewHeight } from '../view';
 
-const TICK_MS = 85;
+const MOTION = THEME.motion;
+const TICK_MS = MOTION.loopMs;
 /** Gap left around each pixel: the paper shows as a thin line between them (#308). */
 const CELL_INSET = 1;
 /** How long an emptied tin stays in sight with its 0 before it leaves. */
@@ -62,8 +64,12 @@ const REFUSE_MS = 450;
 /** How long the pixels that block a refused waiting bucket stay circled (#146). */
 /** The blocked-lane tip waits this long after a refusal, so the circles and their colour dots are seen first (#176). */
 const BLOCKERS_TIP_MS = 1800;
-/** Covered bucket reaching the front of its column: it turns over (squash, swap face, unsquash) in this time. */
-const REVEAL_MS = 420;
+/** A tin on its way between table and frame is drawn over the others and their numbers (depth 5), under the tunnel roofs. */
+const MOVING_DEPTH = 5.2;
+/** Its number, on the tin: at the same depth the two would keep the order they were made in, and the number could end up below. */
+const MOVING_TEXT_DEPTH = 5.3;
+/** The jam sign gone for less than this is still the same one: its border does not pulse again (#313). */
+const URGENT_GAP_MS = 1000;
 /** Gap between the header and the difficulty-change banner (#77, #229) that hangs under it. */
 const BANNER_GAP = 8;
 const GUIDE_TEXT = { tap: 'guide.tap', watch: 'guide.watch', next: 'guide.next', free: 'guide.free' } as const;
@@ -85,6 +91,12 @@ export class PlayScene extends Phaser.Scene {
   private hintLabels: string[] = [];
   /** The jam sign drawn this frame (#293), published for tests. */
   private urgent: UrgentMark | null = null;
+  /** Since when it shows: its border pulses twice, then stays lit (#313). */
+  private urgentSince: Appearance | null = null;
+  /** The tins on their way between table and frame, and the rings that follow the shots (#313). */
+  private tins!: TinMotion;
+  private moving!: Phaser.GameObjects.Graphics;
+  private threadsSince = 0;
   /** Key-to-padlock threads drawn this frame (#288). */
   private threads = 0;
   /** The legend sheet while open (#293, #288): it pauses the game like a tip card. */
@@ -98,7 +110,7 @@ export class PlayScene extends Phaser.Scene {
   private textState = new WeakMap<Phaser.GameObjects.Text, { value: string; size: number; color: string; role: 'head' | 'body' }>();
   private overlay: Phaser.GameObjects.Container | null = null;
   /** The win screen while it shows (#311); `covered` once it hides the board, which is not drawn any more. */
-  private win: { layout: WinScreenLayout; covered: boolean } | null = null;
+  private win: { layout: WinScreenLayout; covered: boolean; settled: boolean } | null = null;
   /** The jam while its panel shows (#311): the panel, and the tray on its way to the left edge. */
   private jam: { panel: JamPanelLayout; tray: JamTray; missing: string; near: boolean; comfort: boolean } | null = null;
   private slotFrames!: Phaser.GameObjects.Graphics;
@@ -195,6 +207,8 @@ export class PlayScene extends Phaser.Scene {
     this.winText = '';
     this.guide = null;
     this.escape = null;
+    this.urgentSince = null;
+    this.threads = 0;
     this.message = null;
     this.escapeText = null;
     this.guideLayer = null;
@@ -308,9 +322,13 @@ export class PlayScene extends Phaser.Scene {
 
     this.pixels = this.add.graphics();
     this.dynamic = this.add.graphics();
+    this.moving = this.add.graphics().setDepth(MOVING_DEPTH);
     // Over the pixels, under the "?" marks (depth 3) and the splashes (depth 4).
     this.revealFx = this.add.graphics().setDepth(2);
     this.reducedMotion = prefersReducedMotion(typeof window !== 'undefined' ? window.matchMedia?.(REDUCED_MOTION_QUERY) : null);
+    this.tins = new TinMotion({
+      slideMs: MOTION.slideMs, slideEase: MOTION.ease.inOut, press: MOTION.press, ringMs: MOTION.ringMs, outEase: MOTION.ease.out,
+    }, this.reducedMotion);
     this.createHiddenMarks();
     this.drawPixels();
     this.drawTunnels();
@@ -389,12 +407,12 @@ export class PlayScene extends Phaser.Scene {
     this.say(t('hint.ready'));
   }
 
-  /** The hand of the guide and of the hint: it touches the tin to tap from the gap beside it, and nods unless motion is reduced. */
+  /** The hand of the guide and of the hint: it touches the tin to tap from the gap beside it, and nods three times unless motion is reduced. */
   private pointAt(centre: { x: number; y: number }, r: number): Phaser.GameObjects.Graphics {
     const { x, y, side } = handSpot(centre, r, HAND_W);
     const hand = this.add.graphics().setPosition(x, y);
     drawHand(hand, side);
-    if (!this.reducedMotion) this.tweens.add({ targets: hand, x: x + side * 9, y: y + 12, duration: 450, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    if (!this.reducedMotion) this.tweens.add({ targets: hand, x: x + side * 9, y: y + 12, duration: 450, yoyo: true, repeat: MOTION.pointer.times - 1, ease: 'Sine.easeInOut' });
     return hand;
   }
 
@@ -902,13 +920,14 @@ export class PlayScene extends Phaser.Scene {
   }
 
   /** Pooled text. Phaser re-rasterises and re-uploads a text on every setText/setFontSize/setColor, so only changes are applied. */
-  private text(x: number, y: number, value: string, size: number, color = '#ffffff', originX = 0.5, role: 'head' | 'body' = 'head'): Phaser.GameObjects.Text {
+  private text(x: number, y: number, value: string, size: number, color = '#ffffff', originX = 0.5, role: 'head' | 'body' = 'head', depth = 5): Phaser.GameObjects.Text {
     let t = this.texts[this.textIndex];
     if (!t) {
       t = this.add.text(0, 0, '', textStyle(this, 'head', THEME.type.xs, color)).setOrigin(0.5).setDepth(5);
       this.texts.push(t);
     }
     this.textIndex += 1;
+    if (t.depth !== depth) t.setDepth(depth);
     const shown = this.textState.get(t);
     t.setVisible(true).setOrigin(originX, 0.5).setPosition(x, y);
     if ((shown?.role ?? 'head') !== role) t.setStyle(textStyle(this, role, size, color));
@@ -919,13 +938,20 @@ export class PlayScene extends Phaser.Scene {
     return t;
   }
 
-  /** A bucket on the board (#309): a tin seen from above with its shots left; `extra` tells its state. */
-  private tin(x: number, y: number, size: number, s: Shooter, extra: Pick<TinSpec, 'covered' | 'squash' | 'mark'> = {}): void {
-    this.tinTexts(drawTin(this.dynamic, { x, y, size, color: s.color, ammo: s.ammo, start: s.start, skin: getProgress().skin, ...extra }));
+  /**
+   * A bucket on the board (#309): a tin seen from above with its shots left; `extra` tells its state. (x, y) is its place
+   * in `zone`: when it has just changed zone the tin slides there from where it was, over everything else (#313).
+   */
+  private tin(zone: TinZone, x: number, y: number, size: number, s: Shooter, extra: Pick<TinSpec, 'covered' | 'squash' | 'mark'> = {}): void {
+    const { now } = this.time;
+    const at = this.tins.place(s.id, zone, { x, y, size }, now);
+    const ring = this.tins.ring(s.id, ringFraction(s.ammo, s.start), now);
+    const spec = { x: at.x, y: at.y, size: at.size, color: s.color, ammo: s.ammo, start: s.start, ring, skin: getProgress().skin, ...extra };
+    this.tinTexts(drawTin(at.moving ? this.moving : this.dynamic, spec), at.moving ? MOVING_TEXT_DEPTH : undefined);
   }
 
-  private tinTexts(texts: readonly TinText[]): void {
-    for (const t of texts) this.text(t.x, t.y, t.value, t.size, t.color);
+  private tinTexts(texts: readonly TinText[], depth?: number): void {
+    for (const t of texts) this.text(t.x, t.y, t.value, t.size, t.color, 0.5, 'head', depth);
   }
 
   /** Cover state of a column bucket: hidden behind the front, then turning over once it reaches the front. */
@@ -938,8 +964,7 @@ export class PlayScene extends Phaser.Scene {
       this.reveals.set(s.id, start);
       sfx.reveal();
     }
-    const p = Math.min((this.time.now - start) / REVEAL_MS, 1);
-    return { covered: p < 0.5, squash: Math.abs(Math.cos(p * Math.PI)) };
+    return lidFrame(this.time.now - start, MOTION.lidMs, MOTION.ease.inOut, this.reducedMotion);
   }
 
   /**
@@ -957,47 +982,51 @@ export class PlayScene extends Phaser.Scene {
   private drawDynamic(alpha: number): void {
     const { layout, gs } = this;
     this.dynamic.clear();
+    this.moving.clear();
     this.textIndex = 0;
 
     // Just emptied (#309): the bare tin with its 0 stays where it ran out for a moment, under the ones still riding.
     this.emptied = this.emptied.filter((e) => this.time.now - e.at < EMPTY_MS);
     for (const e of this.emptied) {
       const p = beltPoint(layout, e.lane);
-      this.tin(p.x, p.y, layout.tins.belt, e.shooter);
+      this.tin('belt', p.x, p.y, layout.tins.belt, e.shooter);
     }
     // Drawn from the last in line, so the next one to board is on top.
     [...gs.pending].reverse().forEach((s, k) => {
       const i = gs.pending.length - 1 - k;
-      this.tin(layout.entry.x, layout.entry.y + i * 12, layout.tins.belt, s);
+      this.tin('belt', layout.entry.x, layout.entry.y + i * 12, layout.tins.belt, s);
     });
     for (const s of gs.belt) {
       const p = beltPoint(layout, s.pos - 1 + alpha);
-      this.tin(p.x, p.y, layout.tins.belt, s);
+      this.tin('belt', p.x, p.y, layout.tins.belt, s);
     }
     // The one that found no place (#309): beside the full tray, with a red ring, where the belt load is written.
     const trayRight = layout.tray.x + layout.tray.w;
     const side = VIEW.width - trayRight;
     const stuck = this.jam?.tray.stuck ?? { x: trayRight + side / 2, y: layout.tray.y + layout.tray.h / 2, size: Math.min(layout.tins.slot, side - 40) };
-    [...gs.jammed].reverse().forEach((s) => this.tin(stuck.x, stuck.y, stuck.size, s, { mark: 'stuck' }));
+    [...gs.jammed].reverse().forEach((s) => this.tin('stuck', stuck.x, stuck.y, stuck.size, s, { mark: 'stuck' }));
     const since = this.refused ? this.time.now - this.refused.at : Infinity;
     const flashing = since < REFUSE_MS;
-    // Decaying side-to-side shake of whatever was tapped.
-    const shake = flashing ? Math.sin(since / 25) * 8 * (1 - since / REFUSE_MS) : 0;
+    // Decaying side-to-side shake of whatever was tapped, which gives under the finger like any tin (#313).
+    const still = this.reducedMotion || !flashing;
+    const press = still ? 1 : refusedScale(since, MOTION.press, MOTION.ease.out);
+    const shake = !still ? Math.sin(since / 25) * 8 * (1 - since / REFUSE_MS) : 0;
     this.drawKeyThreads();
     if (!this.jam) this.drawCounts(flashing && !!this.refused?.belt);
     this.drawBlockers();
     const slots = this.jam?.tray.slots ?? layout.slots;
     gs.slots.forEach((s, i) => {
       const r = slots[i];
-      const dx = this.refused?.slot === i ? shake : 0;
-      if (s && r) this.tin(r.x + r.w / 2 + dx, r.y + r.h / 2, layout.tins.slot, s);
+      const tapped = this.refused?.slot === i;
+      if (s && r) this.tin('slot', r.x + r.w / 2 + (tapped ? shake : 0), r.y + r.h / 2, layout.tins.slot * (tapped ? press : 1), s);
     });
     gs.queues.forEach((queue, c) => {
       const r = layout.columns[c]!;
       const dx = this.refused?.column === c ? shake : 0;
       queue.slice(0, layout.shown).forEach((s, k) => {
         const face = this.columnFace(s, k);
-        this.tin(r.x + r.w / 2 + dx, layout.queueY[k]!, k === 0 ? layout.tins.front : layout.tins.queued, s, face);
+        const size = k > 0 ? layout.tins.queued : layout.tins.front * (this.refused?.column === c ? press : 1);
+        this.tin('column', r.x + r.w / 2 + dx, layout.queueY[k]!, size, s, face);
       });
       // One tab per bucket hidden behind the ones shown (#288, instead of "+N"): counted, not read.
       const top = layout.tabsY;
@@ -1055,18 +1084,23 @@ export class PlayScene extends Phaser.Scene {
       if (!hint) continue;
       shown.push(f);
       this.hintLabels.push(hint.label);
-      this.tinTexts([drawDropOnTin(g, b.x, b.y, b.size, hint.leftover, dropHeight(b.size), b.size === layout.tins.front ? 0.5 : undefined)]);
+      // The note travels with its tin (#313).
+      const moving = this.tins.slidingAt(b.s.id);
+      const { x, y } = moving ?? b;
+      this.tinTexts([drawDropOnTin(moving ? this.moving : g, x, y, b.size, hint.leftover, dropHeight(b.size), b.size === layout.tins.front ? 0.5 : undefined)], moving ? MOVING_TEXT_DEPTH : undefined);
     }
     this.urgent = urgentMark(gs, shown);
     this.drawUrgent(this.urgent);
     this.drawEscape(buckets.map((b) => b.s.id).join(','));
   }
 
-  /** The pulsing sign of a jam about to happen (#293): a dashed red drop in the last free slot, or the whole row. */
+  /** The sign of a jam about to happen (#293), which pulses twice and stays lit (#313): a dashed red drop in the last free slot, or the whole row. */
   private drawUrgent(mark: UrgentMark | null): void {
+    const { now } = this.time;
+    this.urgentSince = appearance(this.urgentSince, mark && (mark.kind === 'slot' ? `slot ${mark.index}` : mark.kind), now, URGENT_GAP_MS);
     if (!mark) return;
     const g = this.dynamic;
-    const alpha = pulseAlpha(this.time.now, this.reducedMotion);
+    const alpha = pulseAlpha(now - this.urgentSince!.at, MOTION.urgent, MOTION.ease.inOut, this.reducedMotion);
     if (mark.kind === 'full') {
       // Round the whole tray, never round a tin: a red ring on a tin means it does not fit (#309).
       const { tray } = this.layout;
@@ -1133,7 +1167,7 @@ export class PlayScene extends Phaser.Scene {
       return;
     }
     const g = this.dynamic;
-    const alpha = blockerAlpha(this.time.now - b.at);
+    const alpha = blockerAlpha(this.time.now - b.at, this.reducedMotion);
     // Two dots side by side stay within the pixel's width, so neighbouring circles never overlap theirs.
     const r0 = Math.max(8, Math.floor((this.layout.cell - 4) / 4));
     b.cells.forEach((cell, k) => {
@@ -1191,11 +1225,12 @@ export class PlayScene extends Phaser.Scene {
   }
 
   /**
-   * Threads from the keys to their padlocks (#288): a gold line with ink dashes walking from the key to each padlock
-   * still closed, so "this opens that" is seen, not read. Still with reduced motion; gone once the padlocks open.
+   * Threads from the keys to their padlocks (#288): a gold line with ink dashes that walk for a moment from the key to
+   * each padlock still closed, so "this opens that" is seen, not read. Still with reduced motion; gone once the padlocks open.
    */
   private drawKeyThreads(): void {
     const threads = keyThreads(this.level, this.gs);
+    if (this.threads === 0) this.threadsSince = this.time.now;
     this.threads = threads.length;
     if (threads.length === 0) return;
     const g = this.dynamic;
@@ -1203,7 +1238,7 @@ export class PlayScene extends Phaser.Scene {
       const r = cellRect(this.layout, this.level.width, i);
       return [r.x + r.w / 2, r.y + r.h / 2];
     };
-    const offset = marchOffset(this.time.now, this.reducedMotion);
+    const offset = marchOffset(this.time.now - this.threadsSince, this.reducedMotion, MOTION.marchMs);
     for (const { key, lock } of threads) {
       const path = threadPath(centre(key), centre(lock));
       g.lineStyle(7, THEME.gold, 0.9);
@@ -1220,66 +1255,82 @@ export class PlayScene extends Phaser.Scene {
     keyIcon(g, r.x + r.w / 2, r.y + r.h / 2, r.w * 0.76, THEME.ink, r.w * 0.05);
   }
 
+  /** A drop of paint from the tin to a cell (#313): from its lane, or from wherever it is while it slides to the frame. */
+  private shoot(shooterId: number, lane: number, to: { x: number; y: number }, drop: (x: number, y: number) => Phaser.GameObjects.Arc, land: () => void): void {
+    if (this.reducedMotion) {
+      land();
+      return;
+    }
+    const from = this.tins.onItsWay(shooterId) ?? beltPoint(this.layout, lane);
+    const shot = drop(from.x, from.y).setDepth(4);
+    this.tweens.add({
+      targets: shot, x: to.x, y: to.y, duration: MOTION.splatMs, ease: MOTION.ease.out, onComplete: () => {
+        shot.destroy();
+        land();
+      },
+    });
+  }
+
+  /** One spot of a blot: it spreads to its place and stops there, then fades. With reduced motion it only fades. */
+  private spatter(spot: Phaser.GameObjects.Arc, x: number, y: number): void {
+    spot.setDepth(4);
+    const fade = { value: 0, duration: MOTION.reducedMs, delay: this.reducedMotion ? 0 : MOTION.splatMs };
+    if (this.reducedMotion) spot.setPosition(x, y);
+    const spread = { duration: MOTION.splatMs, ease: MOTION.ease.out };
+    this.tweens.add({
+      targets: spot,
+      ...(this.reducedMotion ? {} : { x: { value: x, ...spread }, y: { value: y, ...spread } }),
+      alpha: fade,
+      onComplete: () => spot.destroy(),
+    });
+  }
+
   private splash(e: HitEvent): void {
     // The pixels this hit uncovers stay covered until its drop lands, then turn over (#152).
     for (const cell of e.revealed) this.revealPending.add(cell);
-    const from = beltPoint(this.layout, e.lane);
     const r = cellRect(this.layout, this.level.width, e.cell);
     const to = { x: r.x + r.w / 2, y: r.y + r.h / 2 };
     const color = PAINT[e.color]!;
-    const drop = this.add.circle(from.x, from.y, 9, color).setDepth(4);
-    this.tweens.add({
-      targets: drop,
-      x: to.x,
-      y: to.y,
-      duration: 110,
-      onComplete: () => {
-        drop.destroy();
-        this.pixelsDirty = true;
-        sfx.splat(e.color, e.completed);
-        // Signature: an irregular paint blot with droplets.
-        const blotColor = e.completed ? PAINT[e.paint]! : color;
-        for (let k = 0; k < 5; k++) {
-          const a = Math.random() * Math.PI * 2;
-          const d = r.w * (0.3 + Math.random() * 0.5);
-          const spot = this.add.circle(to.x, to.y, 3 + Math.random() * 5, blotColor).setDepth(4);
+    const reduced = this.reducedMotion;
+    this.shoot(e.shooterId, e.lane, to, (x, y) => this.add.circle(x, y, 9, color), () => {
+      this.pixelsDirty = true;
+      sfx.splat(e.color, e.completed);
+      // Signature: an irregular paint blot with droplets.
+      const blotColor = e.completed ? PAINT[e.paint]! : color;
+      for (let k = 0; k < 5; k++) {
+        const a = Math.random() * Math.PI * 2;
+        const d = r.w * (0.3 + Math.random() * 0.5);
+        this.spatter(this.add.circle(to.x, to.y, 3 + Math.random() * 5, blotColor), to.x + Math.cos(a) * d, to.y + Math.sin(a) * d);
+      }
+      if (e.tore) this.tearFilm(r, e.color);
+      if (e.brokeIce && !reduced) {
+        for (let k = 0; k < 6; k++) {
+          const shard = this.add.rectangle(to.x, to.y, 6, 10, THEME.ice).setDepth(4).setAngle(Math.random() * 180);
           this.tweens.add({
-            targets: spot,
-            x: to.x + Math.cos(a) * d,
-            y: to.y + Math.sin(a) * d,
+            targets: shard,
+            x: to.x + (Math.random() - 0.5) * r.w * 1.6,
+            y: to.y + (Math.random() - 0.5) * r.h * 1.6,
             alpha: 0,
-            scale: 0.4,
-            duration: 260 + Math.random() * 120,
-            onComplete: () => spot.destroy(),
+            duration: 320,
+            onComplete: () => shard.destroy(),
           });
         }
-        if (e.tore) this.tearFilm(r, e.color);
-        if (e.brokeIce) {
-          for (let k = 0; k < 6; k++) {
-            const shard = this.add.rectangle(to.x, to.y, 6, 10, THEME.ice).setDepth(4).setAngle(Math.random() * 180);
-            this.tweens.add({
-              targets: shard,
-              x: to.x + (Math.random() - 0.5) * r.w * 1.6,
-              y: to.y + (Math.random() - 0.5) * r.h * 1.6,
-              alpha: 0,
-              duration: 320,
-              onComplete: () => shard.destroy(),
-            });
-          }
-        }
-        for (const cell of e.unlocked) {
-          // The padlock lifts off and fades: the lane is open.
-          const rr = cellRect(this.layout, this.level.width, cell);
-          const lock = this.add.graphics().setPosition(rr.x + rr.w / 2, rr.y + rr.h / 2).setDepth(4);
-          lockIcon(lock, 0, 0, rr.h * 0.72);
-          this.tweens.add({ targets: lock, y: lock.y - rr.h * 0.8, angle: 18, alpha: 0, scale: 1.3, duration: 420, ease: 'Back.easeIn', onComplete: () => lock.destroy() });
-        }
-        for (const cell of e.revealed) this.startPixelReveal(cell);
-        if (e.completed && primariesOf(e.paint).length === 2) {
-          const ring = this.add.circle(to.x, to.y, r.w / 2, blotColor, 0).setStrokeStyle(4, blotColor).setDepth(4);
-          this.tweens.add({ targets: ring, scale: 1.8, alpha: 0, duration: 320, onComplete: () => ring.destroy() });
-        }
-      },
+      }
+      for (const cell of e.unlocked) {
+        // The padlock lifts off and fades: the lane is open.
+        const rr = cellRect(this.layout, this.level.width, cell);
+        const lock = this.add.graphics().setPosition(rr.x + rr.w / 2, rr.y + rr.h / 2).setDepth(4);
+        lockIcon(lock, 0, 0, rr.h * 0.72);
+        this.tweens.add({
+          targets: lock, alpha: 0, onComplete: () => lock.destroy(),
+          ...(reduced ? { duration: MOTION.reducedMs } : { y: lock.y - rr.h * 0.8, angle: 18, scale: 1.3, duration: 420, ease: 'Back.easeIn' }),
+        });
+      }
+      for (const cell of e.revealed) this.startPixelReveal(cell);
+      if (e.completed && primariesOf(e.paint).length === 2) {
+        const ring = this.add.circle(to.x, to.y, r.w / 2, blotColor, 0).setStrokeStyle(4, blotColor).setDepth(4);
+        this.tweens.add({ targets: ring, scale: reduced ? 1 : 1.8, alpha: 0, duration: reduced ? MOTION.reducedMs : 320, onComplete: () => ring.destroy() });
+      }
     });
   }
 
@@ -1293,7 +1344,7 @@ export class PlayScene extends Phaser.Scene {
     this.tweens.add({
       targets: frames,
       t: 1,
-      duration: FILM_PEEL_MS,
+      duration: this.reducedMotion ? MOTION.reducedMs : FILM_PEEL_MS,
       onUpdate: () => {
         const f = peelFrame(frames.t, this.reducedMotion);
         veil.setPosition(r.x + r.w / 2 + f.dx * r.w, r.y + r.h / 2 + f.dy * r.h).setAngle(f.angle).setScale(f.scale).setAlpha(f.alpha);
@@ -1305,26 +1356,14 @@ export class PlayScene extends Phaser.Scene {
   /** A shot stopped by a stone: a grey drop that bursts on the stone without colouring anything (#95). */
   private stoneSplash(e: StoneEvent): void {
     this.stoneSplashes += 1;
-    const from = beltPoint(this.layout, e.lane);
     const r = cellRect(this.layout, this.level.width, e.cell);
     const to = { x: r.x + r.w / 2, y: r.y + r.h / 2 };
-    const drop = this.add.circle(from.x, from.y, 9, THEME.stone).setStrokeStyle(2, THEME.stoneDark).setDepth(4);
-    this.tweens.add({
-      targets: drop,
-      x: to.x,
-      y: to.y,
-      duration: 110,
-      onComplete: () => {
-        drop.destroy();
-        for (let k = 0; k < 4; k++) {
-          const a = Math.random() * Math.PI * 2;
-          const d = r.w * (0.4 + Math.random() * 0.4);
-          const spot = this.add.circle(to.x, to.y, 2 + Math.random() * 3, THEME.stoneDark).setDepth(4);
-          this.tweens.add({
-            targets: spot, x: to.x + Math.cos(a) * d, y: to.y + Math.sin(a) * d, alpha: 0, duration: 220, onComplete: () => spot.destroy(),
-          });
-        }
-      },
+    this.shoot(e.shooterId, e.lane, to, (x, y) => this.add.circle(x, y, 9, THEME.stone).setStrokeStyle(2, THEME.stoneDark), () => {
+      for (let k = 0; k < 4; k++) {
+        const a = Math.random() * Math.PI * 2;
+        const d = r.w * (0.4 + Math.random() * 0.4);
+        this.spatter(this.add.circle(to.x, to.y, 2 + Math.random() * 3, THEME.stoneDark), to.x + Math.cos(a) * d, to.y + Math.sin(a) * d);
+      }
     });
   }
 
@@ -1388,7 +1427,7 @@ export class PlayScene extends Phaser.Scene {
     const stage = this.completedStage;
     const isLast = level.id >= LEVELS.length;
     const toRoom = () => this.scene.start('menu', { stage: level.stage });
-    this.win = { layout, covered: false };
+    this.win = { layout, covered: false, settled: false };
     this.overlay = openWin(this, {
       layout, level, screenHeight, title: t('win.title'), name, line, room, roomText,
       next: party ? { text: t('universes.celebrate'), onClick: () => this.scene.start('universeEnd', { universe: party }) }
@@ -1405,6 +1444,10 @@ export class PlayScene extends Phaser.Scene {
         },
       },
       reducedMotion: this.reducedMotion,
+      onSettled: () => {
+        if (this.win) this.win.settled = true;
+        this.publish();
+      },
       onCovered: () => {
         if (this.win) this.win.covered = true;
         for (const o of this.children.list) if (o !== this.overlay) (o as unknown as Phaser.GameObjects.Components.Visible).setVisible(false);
@@ -1476,6 +1519,30 @@ export class PlayScene extends Phaser.Scene {
     return (this.solution ??= solve(this.level).moves);
   }
 
+  /** How many numbers are drawn over the sliding tins: a sliding tin must show its own. */
+  private numbersOnTop(): number {
+    this.children.depthSort();
+    const tins = this.children.getIndex(this.moving);
+    return this.texts.filter((t) => t.visible && this.children.getIndex(t) > tins).length;
+  }
+
+  /** What moves now (#313): read on demand by the tests, frame by frame. */
+  private motionDebug(): Record<string, unknown> {
+    const { gs } = this;
+    const at = (s: Shooter | null | undefined) => (s ? this.tins.seen(s.id) : null);
+    const now = this.time.now;
+    return {
+      now,
+      sliding: this.tins.moving(),
+      numbersOnTop: this.numbersOnTop(),
+      belt: [...gs.belt, ...gs.pending].map((s) => at(s)),
+      slots: gs.slots.map(at),
+      front: gs.queues.map((q) => at(q[0])),
+      urgentFor: this.urgentSince && now - this.urgentSince.at,
+      tweens: this.tweens.getTweens().length,
+    };
+  }
+
   private pixelRevealDebug(): { started: number; running: number[]; reduced: boolean; frame: ReturnType<typeof pixelRevealFrame> | null } {
     const now = this.time.now;
     const running = runningReveals(this.pixelReveals, now, this.reducedMotion);
@@ -1494,6 +1561,7 @@ export class PlayScene extends Phaser.Scene {
   private publish(): void {
     const gs = this.gs;
     const solutionOf = () => this.solutionMoves();
+    const motionOf = () => this.motionDebug();
     publishDebug({
       scene: 'play',
       offsetY: 0,
@@ -1548,12 +1616,15 @@ export class PlayScene extends Phaser.Scene {
       get solution() {
         return solutionOf();
       },
+      get motion() {
+        return motionOf();
+      },
       tick: gs.tick,
       // The message in sight, or the level's name with its mark while the name card shows.
       subtitle: this.escapeText ?? this.message ?? this.subtitleText(),
       guideText: this.guide ? t(GUIDE_TEXT[this.guide]) : null,
       // #311: the win screen's parts, and the jam's panel, tray and stuck tin, for the tests that check nothing is covered.
-      winScreen: this.win && { ...this.win.layout, covered: this.win.covered },
+      winScreen: this.win && { ...this.win.layout, covered: this.win.covered, settled: this.win.settled },
       jamScreen: this.jam && { panel: this.jam.panel, tray: jamTray(this.layout), missing: this.jam.missing },
       jamButtons: this.jam ? {
         continue: this.jam.panel.continue && middle(this.jam.panel.continue),

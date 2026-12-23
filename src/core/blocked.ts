@@ -147,10 +147,11 @@ export const BLOCKERS_PULSE_MS = 3000;
 /** Opacity of the circles once they stop pulsing. */
 export const BLOCKERS_REST_ALPHA = 0.5;
 
-/** Opacity of the blocker circles `since` ms after the refusal: three slow pulses, then a steady, fainter ring. */
-export function blockerAlpha(since: number): number {
+/** Opacity of the blocker circles `since` ms after the refusal: three slow pulses (none with reduced motion), then a steady, fainter ring. */
+export function blockerAlpha(since: number, reduced = false): number {
   if (since < 0) return 1;
   if (since >= BLOCKERS_PULSE_MS) return BLOCKERS_REST_ALPHA;
+  if (reduced) return 1;
   return 0.55 + 0.45 * Math.cos((since / BLOCKERS_PULSE_MS) * Math.PI * 6);
 }
 

@@ -219,6 +219,11 @@ describe('blocker circles timing and fingerprint (#176)', () => {
     expect(BLOCKERS_PULSE_MS).toBeGreaterThanOrEqual(2500);
   });
 
+  it('with reduced motion the circles do not pulse, and still become fainter at the same time (#313)', () => {
+    for (const ms of [0, 400, BLOCKERS_PULSE_MS / 2, BLOCKERS_PULSE_MS - 1]) expect(blockerAlpha(ms, true)).toBe(1);
+    expect(blockerAlpha(BLOCKERS_PULSE_MS, true)).toBe(BLOCKERS_REST_ALPHA);
+  });
+
   it('the fingerprint changes when a circled pixel is painted, thawed, revealed or unlocked, not otherwise', () => {
     const g = walled();
     const cells = refuseSlotLaunch(g, 0)!.blockers;

@@ -115,20 +115,11 @@ export function threadPath(from: Point, to: Point, bow = 0.18, steps = 24): Poin
 }
 
 /**
- * Opacity of a mark that pulses to ask for attention (the last free waiting slot, #293): a slow breath between 0.35 and
- * 1 every `periodMs`. With reduced motion it holds still at full strength, so the sign is still there, only not moving.
+ * Offset of the dashes of a thread that slowly walks from the key to its padlock (#288), `ms` after it appeared. It walks
+ * for `forMs` and then rests (#313: nothing moves for ever). Still with reduced motion.
  */
-export function pulseAlpha(ms: number, reduced: boolean, periodMs = 1100): number {
-  if (reduced) return 1;
-  const phase = (((ms % periodMs) + periodMs) % periodMs) / periodMs;
-  return 0.35 + 0.65 * (0.5 + 0.5 * Math.cos(phase * 2 * Math.PI));
-}
-
-/**
- * Offset of the dashes of a thread that slowly walks from the key to its padlock (#288). Still with reduced motion.
- */
-export function marchOffset(ms: number, reduced: boolean, speed = 0.02): number {
-  return reduced ? 0 : -ms * speed;
+export function marchOffset(ms: number, reduced: boolean, forMs: number, speed = 0.02): number {
+  return reduced ? 0 : 0 - Math.min(Math.max(ms, 0), forMs) * speed;
 }
 
 /**

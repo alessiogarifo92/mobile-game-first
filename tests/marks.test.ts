@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_TABS, dashSegments, dropLabelY, dropOutline, keyThreads, marchOffset, pulseAlpha, quadCurve, queueTabs, threadPath } from '../src/core/marks';
+import { MAX_TABS, dashSegments, dropLabelY, dropOutline, keyThreads, marchOffset, quadCurve, queueTabs, threadPath } from '../src/core/marks';
 import { applyHit, createBoard } from '../src/core/rules';
 import { BLUE, RED, level } from './helpers';
 import type { Point } from '../src/core/brownPixel';
@@ -118,28 +118,20 @@ describe('dashSegments', () => {
   });
 });
 
-describe('pulseAlpha and marchOffset (reduced motion)', () => {
-  it('breathes between 0.35 and 1 once per period', () => {
-    expect(pulseAlpha(0, false)).toBeCloseTo(1, 9);
-    expect(pulseAlpha(550, false)).toBeCloseTo(0.35, 9);
-    expect(pulseAlpha(1100, false)).toBeCloseTo(1, 9);
-    expect(pulseAlpha(-550, false)).toBeCloseTo(0.35, 9);
-    for (let ms = 0; ms < 2200; ms += 37) {
-      const a = pulseAlpha(ms, false);
-      expect(a).toBeGreaterThanOrEqual(0.35 - 1e-9);
-      expect(a).toBeLessThanOrEqual(1 + 1e-9);
-    }
+describe('marchOffset (#288, #313)', () => {
+  it('walks the dashes forward for a while, then lets them rest', () => {
+    expect(marchOffset(0, false, 3000)).toBe(0);
+    expect(marchOffset(1000, false, 3000)).toBe(-20);
+    expect(marchOffset(3000, false, 3000)).toBe(-60);
+    expect(marchOffset(60_000, false, 3000)).toBe(-60);
   });
 
-  it('holds still at full strength with reduced motion', () => {
-    expect(pulseAlpha(550, true)).toBe(1);
-    expect(pulseAlpha(123456, true)).toBe(1);
-    expect(marchOffset(1000, true)).toBe(0);
+  it('starts from rest, even when asked before it appeared', () => {
+    expect(marchOffset(-50, false, 3000)).toBe(0);
   });
 
-  it('walks the dashes forward over time otherwise', () => {
-    expect(marchOffset(0, false)).toBeCloseTo(0, 9);
-    expect(marchOffset(1000, false)).toBe(-20);
+  it('holds still with reduced motion', () => {
+    expect(marchOffset(1000, true, 3000)).toBe(0);
   });
 });
 

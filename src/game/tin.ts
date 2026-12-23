@@ -20,6 +20,8 @@ export interface TinSpec {
   ammo?: number;
   /** Shots it started with: how long the paint ring is. */
   start?: number;
+  /** The share of the ring to paint, while it is still catching up with the shots (#313); by default what `ammo` says. */
+  ring?: number;
   /** The "?" lid: no colour, the number stays. */
   covered?: boolean;
   /** Narrows the tin while its lid turns over (1 = flat on the table). */
@@ -95,7 +97,7 @@ export function drawTin(g: G, spec: TinSpec): TinText[] {
   if (covered) {
     strokeArc(g, geo.gloss.r, geo.gloss.w, THEME.lidLight, -Math.PI * 0.92, -Math.PI * 0.68);
   } else {
-    const paint = ringArc(ammo === undefined ? 1 : ringFraction(ammo, spec.start), ring);
+    const paint = ringArc(spec.ring ?? (ammo === undefined ? 1 : ringFraction(ammo, spec.start)), ring);
     if (paint.kind === 'full') {
       g.fillStyle(PAINT[color]!, 1);
       g.fillCircle(0, 0, ringEdge(geo));

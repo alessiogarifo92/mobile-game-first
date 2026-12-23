@@ -1,4 +1,5 @@
 import { BLUE, BROWN, GREEN, ORANGE, PURPLE, RED, YELLOW } from '../core/colors';
+import { cubicBezier } from '../core/motion';
 
 /** Design tokens of the "Gallery" direction (docs/design/README.md, #307). The only source of style. */
 export const THEME = {
@@ -68,6 +69,39 @@ export const THEME = {
   space: { xs: 8, sm: 16, md: 24, lg: 32, xl: 48 },
   /** `cell`: the pixels of the picture; `chip`: boxes that hold a small picture or a number. */
   radius: { cell: 2, chip: 12, jar: 14, panel: 24 },
+  /**
+   * What moves, for how long (ms) and on which curve (#313, the approved motion table in docs/design/README.md). With
+   * reduced motion only the loop of the tins stays, and every other change is a fade of `reducedMs` or a cut.
+   */
+  motion: {
+    ease: {
+      /** Soft out: things that answer a tap or arrive. */
+      out: cubicBezier(0.23, 1, 0.32, 1),
+      /** Soft in and out: things that travel or turn over. */
+      inOut: cubicBezier(0.77, 0, 0.175, 1),
+      /** The panel that rises from the bottom edge. */
+      drawer: cubicBezier(0.32, 0.72, 0, 1),
+    },
+    press: { ms: 120, scale: 0.96 },
+    /** Table to frame, and back to the tray. */
+    slideMs: 220,
+    /** One cell of the frame: also the step of the game. */
+    loopMs: 85,
+    /** The drop's way to its cell, then the blot spreading on it. */
+    splatMs: 110,
+    ringMs: 120,
+    lidMs: 280,
+    /** The red border of the last free slot; `low` is how far each pulse dims. */
+    urgent: { times: 2, ms: 300, low: 0.35 },
+    jamMs: 260,
+    lampMs: 400,
+    cardMs: 240,
+    /** The pointers (guide, hint, first launch) nod this many times, then rest: nothing moves for ever. */
+    pointer: { times: 3 },
+    /** The dashes from a key to its padlocks walk this long, then rest. */
+    marchMs: 3000,
+    reducedMs: 150,
+  },
 } as const;
 
 export const PAINT: Record<number, number> = {

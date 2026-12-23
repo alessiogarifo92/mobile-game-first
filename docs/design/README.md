@@ -44,9 +44,9 @@ Direction approved by the user on the [Gallery mockup](https://claude.ai/artifac
 |---|---|---|---|
 | ![Play](gallery/01-play.png) | ![Map](gallery/02-map.png) | ![Win](gallery/03-win.png) | ![Jam](gallery/04-jam.png) |
 
-The steps are separate tickets. #308 lays the base: tokens, fonts, sharp drawing and cells; #309 the tins; #310 the play screen; #311 the win and jam screens. The other screens come with the next tickets.
+The steps are separate tickets. #308 lays the base: tokens, fonts, sharp drawing and cells; #309 the tins; #310 the play screen; #311 the win and jam screens; #312 the map; #313 the motion.
 
-**Map (#312).** One room (stage) per screen, no scrolling: ten places on the wall, today's level on the lit easel, painted levels in frames, the others as canvases turned to the wall with their number (grey frame locked, ink frame open, gold frame boss, diamond hard). Doors, a sideways swipe, the wheel and the arrow keys change room inside the universe; the plan button opens the museum plan, with the five universes and their rooms. The table says what today's picture needs, or what the room is. Paintings never move: the only motion is the first-launch pointer. Approved mockups with the states the canvas does not show: [`312-map-navigation/`](312-map-navigation/); geometry in `src/core/gallery.ts`, drawing in `src/game/gallery.ts`. New tokens: `wallShadow`, `canvasBack`, `wood`, `tableEdge`, `tableCss`.
+**Map (#312).** One room (stage) per screen, no scrolling: ten places on the wall, today's level on the lit easel, painted levels in frames, the others as canvases turned to the wall with their number (grey frame locked, ink frame open, gold frame boss, diamond hard). Doors, a sideways swipe, the wheel and the arrow keys change room inside the universe; the plan button opens the museum plan, with the five universes and their rooms. The table says what today's picture needs, or what the room is. Paintings never move: the only motion is the first-launch pointer, which bobs three times and rests. Approved mockups with the states the canvas does not show: [`312-map-navigation/`](312-map-navigation/); geometry in `src/core/gallery.ts`, drawing in `src/game/gallery.ts`. New tokens: `wallShadow`, `canvasBack`, `wood`, `tableEdge`, `tableCss`.
 
 ### Cells
 Drawn by `drawCell` (`src/game/ui.ts`); which signs, where and how large is decided in `src/core/cellSigns.ts`.
@@ -99,7 +99,7 @@ Geometry in `computeLayout` (`src/core/layout.ts`), still parts in `src/game/pla
 The short layout was approved on its own mockup: [short screens](310-play/short.png) (`node scripts/design/310-render.mjs`). The distance at which two buckets board the belt is a rule of the game, so it does not follow the new sizes (`boardGap`).
 
 ### Win and jam screens (#311)
-Geometry in `src/core/winScreen.ts` and `src/core/jamScreen.ts`, drawing in `src/game/endScreens.ts` and `src/game/endArt.ts`, timings in `END_MOTION` (`src/core/motion.ts`).
+Geometry in `src/core/winScreen.ts` and `src/core/jamScreen.ts`, drawing in `src/game/endScreens.ts` and `src/game/endArt.ts`, timings in `THEME.motion` (see "Motion").
 
 | Screen | Look |
 |---|---|
@@ -118,7 +118,29 @@ Geometry in `src/core/winScreen.ts` and `src/core/jamScreen.ts`, drawing in `src
 
 The states the Gallery mockup does not show were approved on their own mockups in [`311-end/`](311-end/) (`node scripts/design/311-render.mjs`), with one change of wording: the card says "Room complete!", the word the map uses, not "Stage complete!".
 
-Motion: the panel rises in 260 ms; the wall darkens in 400 ms and the card settles in 240 ms. With reduced motion both become a 150 ms fade.
+Their motion is in the table below. The buttons take taps after `PANEL_ARM_MS` (450 ms), so on the win screen they work while the name card is still settling.
+
+### Motion (#313)
+Every time and curve is in `THEME.motion` (`src/game/theme.ts`); the maths is pure and unit-tested (`src/core/motion.ts`, `src/core/tinMotion.ts`).
+
+| What moves | How | Time | Curve |
+|---|---|---|---|
+| Tin pressed | shrinks to 96% | 120 ms | soft out |
+| Table to frame, and back to the tray | slides, no bounce, over the other tins, with its number | 220 ms | soft in-out |
+| Lap of the frame | constant pace | 85 ms a cell | linear |
+| Paint on the cell | the blot spreads and stops, then fades in 150 ms | 110 ms | soft out |
+| Paint ring | gets shorter; the number changes at once | 120 ms | soft out |
+| Covered tin | the lid turns over | 280 ms | soft in-out |
+| Last free slot | the red border pulses twice, then stays lit | 2 x 300 ms | soft in-out |
+| Jam panel | rises from the bottom, never over the painting | 260 ms | drawer |
+| Win | the lamp, then the name card | 400 ms, then 240 ms | soft out |
+
+Curves: soft out `(0.23, 1, 0.32, 1)`, soft in-out `(0.77, 0, 0.175, 1)`, drawer `(0.32, 0.72, 0, 1)`.
+
+- Never moving: the painting, the frame, the numbers, finished cells, idle tins in the queue, the paintings on the map.
+- Nothing loops for ever: the guide's hand and the first-launch pointer play three times, the dashes that lead to a key walk for 3 s, then they rest where they are.
+- Reduced motion: only the lap of the frame and fades of 150 ms remain. Tins are at once in their new place and paint is at once on its cell.
+- Motion never delays the game: the rules run on their own clock, so a tin can shoot while it still slides, and the drop leaves from the tin.
 
 ### Sharp drawing
 The canvas has as many pixels as the phone really shows, up to 1440 across (`canvasSize` in `src/core/screen.ts`). Scenes keep working in the same 720-wide units: `openView` zooms the camera, and no scene deals with real pixels.

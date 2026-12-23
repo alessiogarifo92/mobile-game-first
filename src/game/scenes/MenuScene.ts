@@ -184,8 +184,8 @@ export class MenuScene extends Phaser.Scene {
   }
 
   /**
-   * First launch only (#190): a paper tag and an ink arrow over the easel say what to do. They bob above the canvas,
-   * never over it; with reduced motion they stay still. Gone once a level is opened.
+   * First launch only (#190): a paper tag and an ink arrow over the easel say what to do. They bob three times above
+   * the canvas, never over it, then rest; with reduced motion they stay still. Gone once a level is opened.
    */
   private drawHint(levelId: number): void {
     const { canvas } = this.layout.easel;
@@ -205,7 +205,7 @@ export class MenuScene extends Phaser.Scene {
     g.fillRoundedRect(cx - w / 2, cy - h / 2, w, h, h / 2);
     g.lineStyle(3, THEME.beltDark, 1);
     g.strokeRoundedRect(cx - w / 2, cy - h / 2, w, h, h / 2);
-    if (animated) this.tweens.add({ targets: [g, text], y: '-=10', duration: 600, ease: 'Sine.inOut', yoyo: true, repeat: -1 });
+    if (animated) this.tweens.add({ targets: [g, text], y: '-=10', duration: 600, ease: 'Sine.inOut', yoyo: true, repeat: THEME.motion.pointer.times - 1 });
     this.hint = { levelId, x, y: tip, animated };
   }
 

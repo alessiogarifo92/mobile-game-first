@@ -5,7 +5,6 @@ import type { Rect } from '../core/layout';
 import { VIEW } from '../core/layout';
 import type { Level } from '../core/level';
 import type { JamPanelLayout, JamTray } from '../core/jamScreen';
-import { END_MOTION } from '../core/motion';
 import { PANEL_ARM_MS, PANEL_FADE_MS } from '../core/panelInput';
 import type { WinScreenLayout } from '../core/winScreen';
 import { drawJamSheet, drawMissingLabel, drawRewardCard, drawRoomStrip, drawWinRoom } from './endArt';
@@ -124,6 +123,8 @@ export interface WinView {
   reducedMotion: boolean;
   /** The screen is fully opaque: what is behind it need not be drawn any more. */
   onCovered: () => void;
+  /** The name card is in its place: nothing moves any more. */
+  onSettled: () => void;
 }
 
 /** The finished painting under its lamp: it covers the board, fading in, then the lamp lights and the name card settles. */
@@ -153,14 +154,17 @@ export function openWin(scene: Phaser.Scene, v: WinView): Container {
   if (L.secondary) buttons.push(pillButton(scene, L.secondary, v.secondary.text, { solid: false, size: THEME.type.sm, name: v.secondary.name, onClick: v.secondary.onClick }));
 
   const c = scene.add.container(0, 0, [blocker, wall, roomLine, card, ...buttons]).setDepth(10).setAlpha(0);
-  scene.tweens.add({ targets: c, alpha: 1, duration: v.reducedMotion ? END_MOTION.reducedMs : PANEL_FADE_MS, ease: 'Quad.easeOut', onComplete: v.onCovered });
+  scene.tweens.add({ targets: c, alpha: 1, duration: v.reducedMotion ? THEME.motion.reducedMs : PANEL_FADE_MS, ease: THEME.motion.ease.out, onComplete: () => {
+    v.onCovered();
+    if (v.reducedMotion) v.onSettled();
+  } });
   if (!v.reducedMotion) {
     // The wall in the dark, over which the lamp comes on. Under the card and the buttons, which stay readable.
     const dark = scene.add.rectangle(0, 0, VIEW.width, L.tableY, THEME.ink, 0.4).setOrigin(0);
     c.addAt(dark, c.getIndex(card));
-    scene.tweens.add({ targets: dark, alpha: 0, duration: END_MOTION.lampMs, ease: 'Quad.easeOut', onComplete: () => dark.destroy() });
+    scene.tweens.add({ targets: dark, alpha: 0, duration: THEME.motion.lampMs, ease: THEME.motion.ease.out, onComplete: () => dark.destroy() });
     card.setAlpha(0).setY(16);
-    scene.tweens.add({ targets: card, alpha: 1, y: 0, delay: END_MOTION.lampMs / 2, duration: END_MOTION.cardMs, ease: END_MOTION.cardEase });
+    scene.tweens.add({ targets: card, alpha: 1, y: 0, delay: THEME.motion.lampMs, duration: THEME.motion.cardMs, ease: THEME.motion.ease.out, onComplete: v.onSettled });
   }
   return c;
 }
@@ -219,7 +223,7 @@ export function openJam(scene: Phaser.Scene, v: JamView): Container {
   if (v.reducedMotion) {
     v.onRise(1);
     panel.setAlpha(0);
-    scene.tweens.add({ targets: [panel, signs], alpha: 1, duration: END_MOTION.reducedMs });
+    scene.tweens.add({ targets: [panel, signs], alpha: 1, duration: THEME.motion.reducedMs });
     return c;
   }
   const way = { k: 0 };
@@ -229,7 +233,7 @@ export function openJam(scene: Phaser.Scene, v: JamView): Container {
     v.onRise(way.k);
   };
   place();
-  const rise = scene.tweens.add({ targets: way, k: 1, duration: END_MOTION.jamMs, ease: END_MOTION.jamEase, onUpdate: place, onComplete: place });
+  const rise = scene.tweens.add({ targets: way, k: 1, duration: THEME.motion.jamMs, ease: THEME.motion.ease.drawer, onUpdate: place, onComplete: place });
   c.once('destroy', () => rise.remove());
   return c;
 }
