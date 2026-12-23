@@ -63,14 +63,14 @@ describe('comfort on the jam panel', () => {
 
 describe('texts', () => {
   it('has the difficulty texts in both languages', () => {
-    for (const key of ['diff.hard', 'diff.boss', 'diff.winHard', 'diff.winBoss', 'diff.jamHard'] as const) {
+    for (const key of ['diff.hard', 'diff.boss', 'win.mark.hard', 'win.mark.boss', 'diff.jamHard'] as const) {
       expect(DICTIONARIES.en[key].length).toBeGreaterThan(0);
       expect(DICTIONARIES.it[key].length).toBeGreaterThan(0);
     }
   });
 
   it('keeps the tone gentle: no text calls a level easy or the player wrong', () => {
-    const all = Object.entries(DICTIONARIES).flatMap(([, d]) => ['diff.hard', 'diff.boss', 'diff.winHard', 'diff.winBoss', 'diff.jamHard'].map((k) => (d as Record<string, string>)[k]!));
+    const all = Object.entries(DICTIONARIES).flatMap(([, d]) => ['diff.hard', 'diff.boss', 'win.mark.hard', 'win.mark.boss', 'diff.jamHard'].map((k) => (d as Record<string, string>)[k]!));
     for (const text of all) expect(text).not.toMatch(/\b(easy|facile|failed|fallito|sbagliat|wrong)\b/i);
   });
 });

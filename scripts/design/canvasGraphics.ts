@@ -5,7 +5,8 @@ export type G = Phaser.GameObjects.Graphics;
 /** The subset of Phaser.Graphics the tins and their styles use, on a canvas. */
 export function canvasGraphics(ctx: CanvasRenderingContext2D): G {
   const rgba = (c: number, a: number) => `rgba(${(c >> 16) & 255},${(c >> 8) & 255},${c & 255},${a})`;
-  const rr = (x: number, y: number, w: number, h: number, r: number) => { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); };
+  type Corners = number | { tl: number; tr: number; br: number; bl: number };
+  const rr = (x: number, y: number, w: number, h: number, r: Corners) => { ctx.beginPath(); ctx.roundRect(x, y, w, h, typeof r === 'number' ? r : [r.tl, r.tr, r.br, r.bl]); };
   const path = (pts: { x: number; y: number }[], close: boolean) => {
     ctx.beginPath();
     pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
@@ -33,7 +34,7 @@ export function canvasGraphics(ctx: CanvasRenderingContext2D): G {
     strokePoints(pts: { x: number; y: number }[], close = false) { path(pts, close); ctx.stroke(); return g; },
     strokeRect(x: number, y: number, w: number, h: number) { ctx.strokeRect(x, y, w, h); return g; },
     strokePath() { ctx.stroke(); return g; },
-    fillRoundedRect(x: number, y: number, w: number, h: number, r: number) { rr(x, y, w, h, r); ctx.fill(); return g; },
+    fillRoundedRect(x: number, y: number, w: number, h: number, r: Corners) { rr(x, y, w, h, r); ctx.fill(); return g; },
     strokeRoundedRect(x: number, y: number, w: number, h: number, r: number) { rr(x, y, w, h, r); ctx.stroke(); return g; },
   };
   return g as unknown as G;

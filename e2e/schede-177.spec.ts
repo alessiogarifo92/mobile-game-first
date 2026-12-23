@@ -70,7 +70,9 @@ for (const size of [{ width: 360, height: 640 }, { width: 412, height: 915 }]) {
       await play(page, await mix<Move[]>(page, 'solution'));
       await waitSim(page, () => (window as unknown as { __mix: Sim }).__mix.overlay === 'win');
       expect(await mix(page, 'completedStage')).toBe(1);
-      expect(await mix(page, 'winHint')).toBe('Tap Album to see every bucket pattern');
+      // #311: the button itself says what the album holds, in place of the line that explained an "Album" button.
+      const drawn = (await page.evaluate(() => window.__mixBounds!())).map((o) => o.text);
+      expect(drawn).toContain('See every pattern in the album');
     });
   });
 }

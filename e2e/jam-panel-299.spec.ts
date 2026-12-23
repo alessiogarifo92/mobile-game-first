@@ -90,7 +90,7 @@ for (const size of [{ width: 360, height: 640 }, { width: 412, height: 915 }]) {
         const drawn = texts.map((o) => (o.text ?? '').replace(/\s+/g, ' '));
         const used = translate(language, 'jam.used').replace(/\s+/g, ' ');
         const comfort = translate(language, 'diff.jamHard');
-        expect(drawn).toContain(used);
+        expect(drawn.some((text) => text.endsWith(used)), 'the panel says the extra slot is used').toBe(true);
         expect(drawn).toContain(comfort);
 
         if (evidence) await page.screenshot({ path: `${DIR}/02-ingorgo-dopo-piu-uno-${tag}.png` });

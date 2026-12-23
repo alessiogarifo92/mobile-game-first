@@ -2,7 +2,8 @@ import Phaser from 'phaser';
 import { FRAME, VIEW, around, clipTo, inflate, type Layout, type Rect } from '../core/layout';
 import { drawDashed } from './ui';
 import { circlePoints } from '../core/marks';
-import { THEME } from './theme';
+import { RED } from '../core/colors';
+import { THEME, TINT } from './theme';
 
 /**
  * The still parts of the play screen (#310): the gallery wall with the lamp and the framed picture, and the work table.
@@ -14,7 +15,7 @@ type G = Phaser.GameObjects.Graphics;
 const fill = (g: G, r: Rect) => g.fillRect(r.x, r.y, r.w, r.h);
 
 /** Wall, light and lamp, then the table: everything around the picture's frame, which `drawFrame` fills. */
-export function drawRoom(g: G, layout: Layout, screenHeight: number): void {
+export function drawRoom(g: G, layout: Pick<Layout, 'lamp' | 'tableY' | 'frame' | 'tall'>, screenHeight: number): void {
   const { lamp, tableY } = layout;
   const cx = lamp.x + lamp.w / 2;
   // Under the frame's edge only, so its round corners have the wall behind them.
@@ -49,8 +50,11 @@ export function drawRoom(g: G, layout: Layout, screenHeight: number): void {
   for (const k of [1, 2]) g.fillRect(0, Math.round(tableY + (k * (screenHeight - tableY)) / 3), VIEW.width, 3);
 }
 
-/** The picture's frame with its gold mat, the paper inside, and the chevrons that tell which way the tins ride. */
-export function drawFrame(g: G, layout: Layout): void {
+/**
+ * The picture's frame with its gold mat, the paper inside, and the chevrons that tell which way the tins ride. A finished
+ * painting (#311) has no chevrons: `riding` false.
+ */
+export function drawFrame(g: G, layout: Pick<Layout, 'canvas' | 'frame'>, riding = true): void {
   const { canvas: c, frame: f } = layout;
   g.fillStyle(THEME.wallShadow, 0.6);
   // The shadow shows on the right and under the frame.
@@ -70,6 +74,7 @@ export function drawFrame(g: G, layout: Layout): void {
   for (const r of around(mat, sheet)) fill(g, r);
   g.fillStyle(THEME.paper, 1);
   fill(g, sheet);
+  if (!riding) return;
   g.lineStyle(5, THEME.gold, 1);
   g.fillStyle(THEME.gold, 1);
   const chevron = (x: number, y: number, dx: number, dy: number) => {
@@ -87,14 +92,14 @@ export function drawFrame(g: G, layout: Layout): void {
   }
 }
 
-/** The paper tray with an empty place per waiting slot. */
-export function drawTray(g: G, layout: Layout): void {
+/** The paper tray with an empty place per waiting slot. At a jam (#311) it turns red. */
+export function drawTray(g: G, layout: Pick<Layout, 'tray' | 'slots'>, jammed = false): void {
   const { tray, slots } = layout;
   g.fillStyle(THEME.tinShadow, 0.45);
   g.fillRoundedRect(tray.x + 2, tray.y + 7, tray.w, tray.h, tray.h / 2);
-  g.fillStyle(THEME.tray, 1);
+  g.fillStyle(jammed ? TINT[RED]! : THEME.tray, 1);
   g.fillRoundedRect(tray.x, tray.y, tray.w, tray.h, tray.h / 2);
-  g.lineStyle(4, THEME.beltDark, 1);
+  g.lineStyle(jammed ? 7 : 4, jammed ? THEME.alert : THEME.beltDark, 1);
   g.strokeRoundedRect(tray.x, tray.y, tray.w, tray.h, tray.h / 2);
   for (const s of slots) {
     const x = s.x + s.w / 2;

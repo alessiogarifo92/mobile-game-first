@@ -5,7 +5,7 @@ import { PAINT, THEME } from './theme';
 import { onTap } from './ui';
 
 /** Icons drawn in code (#310), so they look the same on every phone; a text glyph changes with the system font. */
-export type IconId = 'back' | 'legend' | 'soundOn' | 'soundOff' | 'retry';
+export type IconId = 'back' | 'legend' | 'soundOn' | 'soundOff' | 'retry' | 'next' | 'plus';
 
 /** Width of a round header button: 44 px on a 360 px phone. */
 export const ICON_BUTTON = MIN_TOUCH;
@@ -18,14 +18,21 @@ function arc(g: Phaser.GameObjects.Graphics, x: number, y: number, r: number, fr
   g.strokePath();
 }
 
-/** Draws an icon about 44 units wide, centred on the origin of `g`. */
-export function drawIcon(g: Phaser.GameObjects.Graphics, id: IconId): void {
-  const ink = THEME.ink;
+/** Draws an icon about 44 units wide, centred on the origin of `g`; `ink` is its colour, paper on a dark button (#311). */
+export function drawIcon(g: Phaser.GameObjects.Graphics, id: IconId, ink: number = THEME.ink): void {
   if (id === 'back') {
     g.lineStyle(7, ink, 1);
     g.strokePoints(vec([[8, -18], [-10, 0], [8, 18]]), false);
     g.fillStyle(ink, 1);
     for (const [x, y] of [[8, -18], [-10, 0], [8, 18]] as const) g.fillCircle(x, y, 3.5);
+  } else if (id === 'next' || id === 'plus') {
+    const lines = id === 'next' ? [[[-16, 0], [16, 0]], [[4, -12], [16, 0], [4, 12]]] as const : [[[-16, 0], [16, 0]], [[0, -16], [0, 16]]] as const;
+    g.lineStyle(6, ink, 1);
+    g.fillStyle(ink, 1);
+    for (const pts of lines) {
+      g.strokePoints(vec(pts), false);
+      for (const [x, y] of pts) g.fillCircle(x, y, 3);
+    }
   } else if (id === 'legend') {
     // The three colour signs: the button opens the sheet that explains the signs.
     g.lineStyle(3, ink, 1);

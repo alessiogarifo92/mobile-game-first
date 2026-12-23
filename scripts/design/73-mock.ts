@@ -1,6 +1,6 @@
 /**
  * Frames for docs/design/73-difficolta-ui.md: three directions for showing a level's difficulty (#73), drawn on a 2D canvas
- * with the game's tokens (theme.ts), layout (layout.ts, mapLayout.ts, winPanel.ts) and the real difficulty labels
+ * with the game's tokens (theme.ts), layout (layout.ts, mapLayout.ts) and the real difficulty labels
  * (src/levels/difficulty.json, src/core/difficulty.ts), at 360×640 (720×1280 logical units per phone).
  * Run through scripts/design/73-render.mjs. Every image holds two phones side by side.
  *
@@ -352,7 +352,7 @@ function winPhone(ctx: CanvasRenderingContext2D, g: G, lang: string, dir: Dir, i
   const band = bandOfLevel(id);
   const top = panel(ctx, g, 760, translate(lang, 'win.title'));
   picture(g, 360 - 120, top + 140, 240);
-  wrap(ctx, translate(lang, 'win.summary', { name: s(lang, 'lake'), moves: 31 }), 360, top + 412, THEME.type.sm, THEME.subCss, false, 520);
+  wrap(ctx, `"${s(lang, 'lake')}" ${lang === 'it' ? 'completato in 31 mosse' : 'painted in 31 moves'}`, 360, top + 412, THEME.type.sm, THEME.subCss, false, 520);
   // The stage line's slot (offset 460) is free unless the level also completes a stage; then the stage message keeps it.
   const y = top + 470;
   if (band === 'hard') {
@@ -379,7 +379,7 @@ function jamPhone(ctx: CanvasRenderingContext2D, g: G, lang: string, dir: Dir, i
   const extra = tone ? 64 : 0;
   const height = 792 + extra;
   const top = panel(ctx, g, height, translate(lang, 'jam.title'));
-  wrap(ctx, translate(lang, 'jam.body'), 360, top + 146, THEME.type.sm, THEME.subCss, false, 520);
+  wrap(ctx, (lang === 'it' ? 'Un secchiello non trova posto.\nTutti gli slot d\'attesa sono pieni.' : 'A bucket has nowhere to wait.\nEvery waiting slot is full.'), 360, top + 146, THEME.type.sm, THEME.subCss, false, 520);
   tc(ctx, translate(lang, 'jam.missing', { n: 6 }), 360, top + 214, THEME.type.sm, THEME.inkCss, true);
   picture(g, 360 - 100, top + 252, 200, 0.35);
   tc(ctx, translate(lang, 'jam.hint'), 360, top + 500, THEME.type.xs, THEME.inkCss, false);

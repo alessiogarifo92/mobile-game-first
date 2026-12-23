@@ -44,7 +44,7 @@ Direction approved by the user on the [Gallery mockup](https://claude.ai/artifac
 |---|---|---|---|
 | ![Play](gallery/01-play.png) | ![Map](gallery/02-map.png) | ![Win](gallery/03-win.png) | ![Jam](gallery/04-jam.png) |
 
-The steps are separate tickets. #308 lays the base: tokens, fonts, sharp drawing and cells; #309 the tins; #310 the play screen. The other screens come with the next tickets.
+The steps are separate tickets. #308 lays the base: tokens, fonts, sharp drawing and cells; #309 the tins; #310 the play screen; #311 the win and jam screens. The other screens come with the next tickets.
 
 **Map (#312).** One room (stage) per screen, no scrolling: ten places on the wall, today's level on the lit easel, painted levels in frames, the others as canvases turned to the wall with their number (grey frame locked, ink frame open, gold frame boss, diamond hard). Doors, a sideways swipe, the wheel and the arrow keys change room inside the universe; the plan button opens the museum plan, with the five universes and their rooms. The table says what today's picture needs, or what the room is. Paintings never move: the only motion is the first-launch pointer. Approved mockups with the states the canvas does not show: [`312-map-navigation/`](312-map-navigation/); geometry in `src/core/gallery.ts`, drawing in `src/game/gallery.ts`. New tokens: `wallShadow`, `canvasBack`, `wood`, `tableEdge`, `tableCss`.
 
@@ -74,7 +74,7 @@ Buckets are round paint tins seen from above, drawn by `drawTin` (`src/game/tin.
 | Covered | brown lid ring and "?"; the colour does not show anywhere |
 | Queued | smaller, never faded |
 | Suggested | gold ring inside an ink ring |
-| Does not fit | one red ring, only at a jam: beside the slots and next to the panel's title |
+| Does not fit | one red ring, only at a jam: beside the slots, always in full above the panel, and next to the panel's title |
 | Slots | round wells. Last free slot at risk: red ring with a dashed drop. Whole row at risk: one red outline around the row |
 
 There are no locked buckets in the game, so the mockup's padlock has no tin state.
@@ -97,6 +97,28 @@ Geometry in `computeLayout` (`src/core/layout.ts`), still parts in `src/game/pla
 | Short (360x640, 412x800) | in the header | front and one queued | strip just above the table |
 
 The short layout was approved on its own mockup: [short screens](310-play/short.png) (`node scripts/design/310-render.mjs`). The distance at which two buckets board the belt is a rule of the game, so it does not follow the new sizes (`boardGap`).
+
+### Win and jam screens (#311)
+Geometry in `src/core/winScreen.ts` and `src/core/jamScreen.ts`, drawing in `src/game/endScreens.ts` and `src/game/endArt.ts`, timings in `END_MOTION` (`src/core/motion.ts`).
+
+| Screen | Look |
+|---|---|
+| Win | no popup: the finished painting stays large under the lamp on the empty wall. Below it a paper card with its name, the room's progress strip, then "Next painting" and "Back to the room" |
+| Jam | the painting, the full tray and the tin that does not fit all stay in view. A red label under the painting counts the missing cells. The panel rises from the bottom, below the tray, says why the game is stuck and holds the ways out |
+
+| State | What changes |
+|---|---|
+| Room finished | a gold-rimmed card shows the new bucket pattern on three tins, with "Use it now"; the second button opens the album |
+| Universe finished | the main button leads to the party |
+| Last level played again | one button, back to the room |
+| Three defeats in a row | the hint button joins the panel; on a hard level a line of comfort sits beside the title |
+| Three missing cells or fewer | the red label adds "so close!" |
+| Extra slot used | the reason says so and "Start over" becomes the main button |
+| Short phone | one row of buttons in the jam panel; with the hint, "Start over" shrinks to its icon |
+
+The states the Gallery mockup does not show were approved on their own mockups in [`311-end/`](311-end/) (`node scripts/design/311-render.mjs`), with one change of wording: the card says "Room complete!", the word the map uses, not "Stage complete!".
+
+Motion: the panel rises in 260 ms; the wall darkens in 400 ms and the card settles in 240 ms. With reduced motion both become a 150 ms fade.
 
 ### Sharp drawing
 The canvas has as many pixels as the phone really shows, up to 1440 across (`canvasSize` in `src/core/screen.ts`). Scenes keep working in the same 720-wide units: `openView` zooms the camera, and no scene deals with real pixels.
