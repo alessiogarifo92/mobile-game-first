@@ -1173,7 +1173,7 @@ export class PlayScene extends Phaser.Scene {
     const count = (n: number, total: number) => t('play.count', { n, total });
     const rows = (x: number, align: 0 | 1, title: string, value: string, invert = false): Phaser.GameObjects.Text[] => [
       this.text(x, cy - 16, title, THEME.type.xs, invert ? THEME.paperCss : THEME.inkCss, align, 'body'),
-      this.text(x, cy + 16, value, THEME.type.xs, invert ? THEME.paperCss : THEME.tableTextCss, align, 'body'),
+      this.text(x, cy + 16, value, THEME.type.xs, invert ? THEME.paperCss : THEME.tableCss, align, 'body'),
     ];
     rows(tray.x - gap, 1, t('play.waiting'), count(this.gs.slots.filter(Boolean).length, slots.length));
     if (this.gs.jammed.length > 0) {

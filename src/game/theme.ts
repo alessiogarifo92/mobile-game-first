@@ -6,9 +6,16 @@ export const THEME = {
   bgCss: '#FFF6E9',
   /** Gallery wall (#308), behind the picture. */
   wall: 0xefe3d0,
-  /** Shadows on the wall, under the frame and along the table; the lit edge of the table (#310). */
+  /** Shadow of a painting on the wall (its frame too, #310), of the wall on the table (#312). */
   wallShadow: 0xa8987b,
+  /** Back of a canvas turned to the wall: a level not painted yet (#312). */
+  canvasBack: 0xece4d6,
+  /** Legs and shelf of the easel (#312). */
+  wood: 0x8e857a,
+  /** Lit front edge of the table (#310, #312), whose top is `belt`. */
   tableEdge: 0xf0e9dd,
+  /** Secondary text on the table: 6:1 on `belt`, where `subCss` only reaches 3.6:1. */
+  tableCss: '#4D4A5E',
   /** The paper tray of the waiting slots and its empty places (#310). */
   tray: 0xf4eee4,
   trayWell: 0xe3d8c5,
@@ -24,8 +31,6 @@ export const THEME = {
   inkCss: '#2B2D42',
   subCss: '#66637A',
   paperCss: '#FFFDF8',
-  /** Small text on the table (#310): 6:1 on it, where `subCss` only reaches 3.6:1. */
-  tableTextCss: '#4D4A5E',
   /** The same grey as a number, for shapes: the rim of the queue tabs (#288). */
   subColor: 0x66637a,
   white: 0xffffff,

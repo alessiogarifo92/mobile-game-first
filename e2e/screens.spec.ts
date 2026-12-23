@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { LAST_LEVEL, mix, shots, tap, waitScene, type Rect } from './helpers';
+import { MIN_TOUCH } from '../src/core/layout';
+import { LAST_LEVEL, mix, openLevel, pressToRoom, room, shots, tap, waitRoom, waitScene, type Rect } from './helpers';
 
 /** Device matrix of issue #62 (CSS px): the game must fit and stay usable on every one of them. */
 const SCREENS: [string, number, number][] = [
@@ -57,28 +58,22 @@ for (const [name, width, height] of SCREENS) {
       await page.goto('/');
       await waitScene(page, 'menu');
       const k = await expectCanvasVisible(page, width, height);
-      // Real-pixel size of the smallest tap targets: the gear and a level node.
-      expect(84 * k).toBeGreaterThan(0);
+      // Everything that answers a tap is as large as the game's smallest touch target.
+      for (const r of await mix<Rect[]>(page, 'targets')) expect(Math.min(r.w, r.h)).toBeGreaterThanOrEqual(MIN_TOUCH - 0.01);
       if (shots) await page.screenshot({ path: `${shots}/screens/${name}-map.png` });
 
-      // The last level (today the biggest board, 14x14): Home scrolls to the top of the map.
-      await page.keyboard.press('Home');
-      await page.waitForFunction(() => (window as unknown as { __mix: { scrollY: number } }).__mix.scrollY === 0);
-      const nodes = await mix<{ id: number; x: number; y: number }[]>(page, 'nodes');
-      const top = nodes.find((n) => n.id === LAST_LEVEL)!;
-      await tap(page, top.x, top.y);
-      await waitScene(page, 'play');
+      // The last level (today the biggest board, 14x14): End leads to the last room.
+      expect(await room(page)).toBe(1);
+      await pressToRoom(page, 'End', 10);
+      await openLevel(page, LAST_LEVEL);
       expect(await mix(page, 'levelId')).toBe(LAST_LEVEL);
       await checkPlay(page, k, name, 'last-level');
 
       // Level 1 (small board) through the in-game Retry? No: back to the map and open level 1.
       await tap(page, 60, 64);
       await waitScene(page, 'menu');
-      await page.keyboard.press('End');
-      await page.waitForFunction(() => (window as unknown as { __mix: { scrollY: number; viewHeight: number } }).__mix.scrollY > 0);
-      const first = (await mix<{ id: number; x: number; y: number }[]>(page, 'nodes')).find((n) => n.id === 1)!;
-      await tap(page, first.x, first.y);
-      await waitScene(page, 'play');
+      await waitRoom(page, 1);
+      await openLevel(page, 1);
       await checkPlay(page, k, name, 'level1');
 
       // Settings → How to play (last page) and Backup & reset: both reachable and visible.
@@ -118,11 +113,7 @@ test.describe('safe areas', () => {
       const game = await page.evaluate(() => document.getElementById('game')!.clientHeight);
       expect(game).toBe(height - 48 - 34);
       // A level: the bottom controls stay inside the canvas, which is inside the free area.
-      await page.keyboard.press('End');
-      await page.waitForFunction(() => (window as unknown as { __mix: { scrollY: number } }).__mix.scrollY > 0);
-      const first = (await mix<{ id: number; x: number; y: number }[]>(page, 'nodes')).find((n) => n.id === 1)!;
-      await tap(page, first.x, first.y);
-      await waitScene(page, 'play');
+      await openLevel(page, 1);
       const screen = await mix<number>(page, 'screenHeight');
       const columns = await mix<Rect[]>(page, 'columns');
       for (const c of columns) expect(c.y + c.h).toBeLessThanOrEqual(screen);

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { mix, waitScene } from './helpers';
+import { mix, pressToRoom, waitScene } from './helpers';
 
 const KEY = 'mix-and-splash/progress/v1';
 const SAVE = { unlocked: 7, completed: [1, 2, 3, 4, 5, 6], sound: false, language: 'it', seenTips: ['guide'], skin: 'classic' };
@@ -51,9 +51,8 @@ test('the game opens offline after the first visit, with the progress intact', a
   expect(nodes.filter((n) => n.unlocked).map((n) => n.id)).toEqual([1, 2, 3, 4, 5, 6, 7]);
   expect(await mix(page, 'language')).toBe('it');
 
-  // The map still scrolls with the network down.
-  await page.keyboard.press('End');
-  await page.waitForFunction(() => (window as unknown as { __mix: { scrollY: number } }).__mix.scrollY > 0);
+  // The map still changes room with the network down.
+  await pressToRoom(page, 'End', 10);
   await context.setOffline(false);
 });
 

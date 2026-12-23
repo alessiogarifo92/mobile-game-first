@@ -38,41 +38,75 @@ export async function waitScene(page: Page, scene: string) {
   await page.waitForFunction((s) => (window as unknown as { __mix?: { scene: string } }).__mix?.scene === s, scene);
 }
 
-/**
- * Waits until the map has stopped gliding after a drag. While it glides, the published scrollY is stale, so a tap
- * computed from it lands beside the node (#190: level 10 missed at 360x640 on a slower container).
- */
-export async function waitMapSettled(page: Page) {
-  await page.waitForFunction(() => !(window as unknown as { __mix?: { scrolling?: boolean } }).__mix?.scrolling);
+/** The room (stage) the map shows. */
+export const room = (page: Page) => mix<number>(page, 'stage');
+
+/** Waits until the map shows a room. */
+export async function waitRoom(page: Page, stage: number) {
+  await page.waitForFunction((s) => {
+    const m = (window as unknown as { __mix?: { scene: string; stage: number } }).__mix;
+    return m?.scene === 'menu' && m.stage === s;
+  }, stage);
 }
 
-/** Scrolls the map with real drags until the level's node is on screen, then taps it (it may be locked). */
-export async function tapLevel(page: Page, id: number) {
+/** Swipes the map sideways with a real drag across the paintings, and waits for the next or previous room. */
+export async function swipeRoom(page: Page, to: 'next' | 'prev') {
+  const from = await room(page);
   const box = (await page.locator('canvas').boundingBox())!;
-  const k = box.width / 720;
-  for (let i = 0; i < 60; i++) {
-    await waitMapSettled(page);
-    const node = (await mix<{ id: number; x: number; y: number }[]>(page, 'nodes')).find((n) => n.id === id)!;
-    const [scroll, viewH, bar] = await Promise.all([mix<number>(page, 'scrollY'), mix<number>(page, 'viewHeight'), mix<number>(page, 'barHeight')]);
-    const screenY = node.y - scroll;
-    if (screenY >= bar + 40 && screenY <= viewH - 40) {
-      await tap(page, node.x, node.y);
-      return;
-    }
-    // Drag by up to 500 logical px towards the node (a real swipe, slow enough to avoid a flick).
-    const delta = Math.max(-700, Math.min(700, (bar + viewH) / 2 - screenY));
-    const x = box.x + 40 * k, y0 = box.y + ((bar + viewH) / 2) * k;
-    await page.mouse.move(x, y0);
-    await page.mouse.down();
-    for (let s = 1; s <= 10; s++) await page.mouse.move(x, y0 + (delta * k * s) / 10);
-    await page.waitForTimeout(120);
-    await page.mouse.up();
-    await page.waitForTimeout(300);
-  }
-  throw new Error(`could not scroll to level ${id}`);
+  const y = box.y + box.height / 2, x = box.x + box.width / 2;
+  const dx = box.width * (to === 'next' ? -0.3 : 0.3);
+  await page.mouse.move(x - dx / 2, y);
+  await page.mouse.down();
+  await page.mouse.move(x + dx / 2, y, { steps: 6 });
+  await page.mouse.up();
+  await waitRoom(page, from + (to === 'next' ? 1 : -1));
 }
 
-/** Scrolls the map to an unlocked level and opens it. */
+/** Swipes through the rooms until the one of `stage` is on screen (same universe). */
+export async function goToRoom(page: Page, stage: number) {
+  for (let i = 0; i < 10; i++) {
+    const at = await room(page);
+    if (at === stage) return;
+    await swipeRoom(page, at < stage ? 'next' : 'prev');
+  }
+  await waitRoom(page, stage);
+}
+
+/** Swipes to the room where the level hangs, then taps it (it may be locked). */
+export async function tapLevel(page: Page, id: number) {
+  const node = (await mix<{ id: number; stage: number; x: number; y: number }[]>(page, 'nodes')).find((n) => n.id === id)!;
+  await goToRoom(page, node.stage);
+  await tap(page, node.x, node.y);
+}
+
+/** Presses a key and waits for the room it leads to. */
+export async function pressToRoom(page: Page, key: string, stage: number) {
+  await page.keyboard.press(key);
+  await waitRoom(page, stage);
+}
+
+/** Opens the museum plan from the map. */
+export async function openPlan(page: Page) {
+  const button = await mix<{ x: number; y: number }>(page, 'planButton');
+  await tap(page, button.x, button.y);
+  await waitScene(page, 'universes');
+}
+
+/** On the plan, taps an open universe's card until its map opens: the first tap shows its rooms, unless they already are. */
+export async function openUniverse(page: Page, id: number) {
+  type Card = { id: number; x: number; y: number };
+  const card = async () => (await mix<Card[]>(page, 'cards')).find((c) => c.id === id)!;
+  if ((await mix<number>(page, 'expanded')) !== id) {
+    const closed = await card();
+    await tap(page, closed.x, closed.y);
+    await page.waitForFunction((u) => (window as unknown as { __mix: { expanded?: number } }).__mix.expanded === u, id);
+  }
+  const open = await card();
+  await tap(page, open.x, open.y);
+  await waitScene(page, 'menu');
+}
+
+/** Goes to an unlocked level's room and opens it. */
 export async function openLevel(page: Page, id: number) {
   await tapLevel(page, id);
   await waitScene(page, 'play');
@@ -137,7 +171,7 @@ export async function play(page: Page, moves: Move[]): Promise<string[]> {
 }
 
 
-/** Last level of universe 1: it sits at the top of that universe's map (the map a fresh save opens on). */
+/** Last level of universe 1: it hangs in that universe's last room (a fresh save opens on the first). */
 export const LAST_LEVEL = (levels as LevelDef[]).filter((l) => universeOfStage(l.stage) === 1).length;
 
 export const SEEN_ALL = JSON.stringify({ unlocked: LAST_LEVEL, completed: [], sound: false, language: 'en', seenTips: ['guide', 'mixing', 'blocked', 'slots', 'ice', 'hidden', 'queue', 'leftover'] });

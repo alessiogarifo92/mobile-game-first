@@ -46,6 +46,8 @@ Direction approved by the user on the [Gallery mockup](https://claude.ai/artifac
 
 The steps are separate tickets. #308 lays the base: tokens, fonts, sharp drawing and cells; #309 the tins; #310 the play screen. The other screens come with the next tickets.
 
+**Map (#312).** One room (stage) per screen, no scrolling: ten places on the wall, today's level on the lit easel, painted levels in frames, the others as canvases turned to the wall with their number (grey frame locked, ink frame open, gold frame boss, diamond hard). Doors, a sideways swipe, the wheel and the arrow keys change room inside the universe; the plan button opens the museum plan, with the five universes and their rooms. The table says what today's picture needs, or what the room is. Paintings never move: the only motion is the first-launch pointer. Approved mockups with the states the canvas does not show: [`312-map-navigation/`](312-map-navigation/); geometry in `src/core/gallery.ts`, drawing in `src/game/gallery.ts`. New tokens: `wallShadow`, `canvasBack`, `wood`, `tableEdge`, `tableCss`.
+
 ### Cells
 Drawn by `drawCell` (`src/game/ui.ts`); which signs, where and how large is decided in `src/core/cellSigns.ts`.
 

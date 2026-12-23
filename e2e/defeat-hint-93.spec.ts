@@ -3,7 +3,7 @@ import levels from '../src/levels/levels.json' with { type: 'json' };
 import type { LevelDef } from '../src/core/level';
 import type { Move } from '../src/core/solver';
 import { translate } from '../src/core/i18n';
-import { LAST_LEVEL, PANEL_ARM_WAIT, checkOnScreen, jamSequence, mix, play, tap, tapLevel, waitScene, waitSim } from './helpers';
+import { LAST_LEVEL, PANEL_ARM_WAIT, checkOnScreen, jamSequence, mix, openLevel, play, tap, waitScene, waitSim } from './helpers';
 
 /**
  * #93: the jam panel says how many pixels were missing and shows them; after three defeats in a row on the same level
@@ -16,17 +16,6 @@ const evidence = process.env.EVIDENCE;
 type Point = { x: number; y: number };
 type JamButtons = { continue: Point | null; hint: Point | null; retry: Point };
 type Mix = { overlay: string | null; moves: number; hintShown: boolean };
-
-/** On the 360x640 map a tap can land while the map still glides after the scroll: tap again, up to three times. */
-async function openLevel(page: Page, id: number) {
-  for (let i = 0; i < 3; i++) {
-    await tapLevel(page, id);
-    const opened = await page.waitForFunction(() => (window as unknown as { __mix: { scene: string } }).__mix.scene === 'play', null, { timeout: 3000 })
-      .then(() => true, () => false);
-    if (opened) return;
-  }
-  throw new Error(`level ${id} did not open`);
-}
 
 /** Plays into the jam and waits for its panel. */
 async function jam(page: Page, moves: Move[]) {

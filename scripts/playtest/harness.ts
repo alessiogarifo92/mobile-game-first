@@ -156,14 +156,14 @@ export class PlaytestAgent {
     return this.topButton(RETRY);
   }
 
-  /** Drags the screen vertically by dy CSS pixels (negative scrolls the map up), like a thumb swipe. */
-  async swipe(dy: number): Promise<ActionResult> {
+  /** Drags the screen by dx, dy CSS pixels from its middle, like a thumb swipe: dx < 0 leads to the map's next room. */
+  async swipe(dx: number, dy: number): Promise<ActionResult> {
     return this.serial(async () => {
       const box = await this.canvasBox();
-      const x = box.x + 30, y0 = box.y + box.height / 2;
-      await this.page.mouse.move(x, y0);
+      const x0 = box.x + box.width / 2, y0 = box.y + box.height / 2;
+      await this.page.mouse.move(x0, y0);
       await this.page.mouse.down();
-      for (let s = 1; s <= 10; s++) await this.page.mouse.move(x, y0 + (dy * s) / 10);
+      for (let s = 1; s <= 10; s++) await this.page.mouse.move(x0 + (dx * s) / 10, y0 + (dy * s) / 10);
       await this.page.waitForTimeout(120);
       await this.page.mouse.up();
       this.recorder.action();
