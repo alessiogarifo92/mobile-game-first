@@ -1,8 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { Move } from '../src/core/solver';
 import { PANEL_ARM_MS } from '../src/core/panelInput';
-import { winPanelLayout, winPanelTop } from '../src/core/winPanel';
-import { LAST_LEVEL, PANEL_ARM_WAIT, mix, openLevel, play, tap, waitScene } from './helpers';
+import type { LevelDef } from '../src/core/level';
+import { winScreenLayout } from '../src/core/winScreen';
+import levels from '../src/levels/levels.json' with { type: 'json' };
+import { LAST_LEVEL, PANEL_ARM_WAIT, mix, openLevel, play, tap, waitScene, type Rect } from './helpers';
 
 /**
  * #178: on the last level of a universe the win panel showed up ~450 ms after the winning move, over a frozen board,
@@ -111,10 +113,11 @@ test.describe('win panel of the last level (#178)', () => {
     const k = box.width / 720;
     const scroll = await mix<number>(page, 'scrollY');
     const screen = (x: number, y: number) => ({ x: box.x + x * k, y: box.y + (y - scroll) * k });
-    // The last level finishes stage 10, so the panel carries its reward card (#153) and its "use it now" button.
-    const L = winPanelLayout(true);
-    const top = winPanelTop(L, box.height / k);
-    const buttons = { next: { x: 360, y: top + L.next }, second: { x: 360, y: top + L.second }, use: { x: 360, y: top + L.card!.use } };
+    // The last level finishes its room, so the screen carries its reward card (#153) and its "use it now" button.
+    const { image } = (levels as LevelDef[]).find((l) => l.id === LAST_LEVEL)!;
+    const L = winScreenLayout({ width: image[0]!.length, height: image.length, screenHeight: box.height / k, reward: true, second: true });
+    const middle = (r: Rect) => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
+    const buttons = { next: middle(L.next), second: middle(L.secondary!), use: middle(L.reward!.use) };
     const points = [
       ...slots.map((s) => screen(s.x + s.w / 2, s.y + s.h / 2)),
       screen(buttons.second.x, buttons.second.y), screen(buttons.next.x, buttons.next.y), screen(buttons.use.x, buttons.use.y),

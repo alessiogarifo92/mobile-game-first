@@ -120,7 +120,7 @@ function win(o: Win, screen: number): void {
   drawRoomStrip(g, L.strip, strip);
   const info = STAGES.find((s) => s.id === level.stage)!;
   text(t('win.room', { room: roomNumber(level.stage), name: t(`stage.${info.key}`), n: done, total: room.length }), L.strip.x, L.strip.textY, THEME.type.sm, { align: 'left', color: THEME.tableCss, width: L.next.w });
-  if (universe) pill(L.next, true, t('universes.celebrate').replace(' ▸', ''), { icon: 'next' });
+  if (universe) pill(L.next, true, t('universes.celebrate'), { icon: 'next' });
   else pill(L.next, true, t('win.next'), { icon: 'next' });
   if (L.secondary) pill(L.secondary, false, t(stage ? 'win.toAlbum' : 'win.map'), { size: THEME.type.sm });
 }

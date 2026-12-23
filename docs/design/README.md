@@ -106,6 +106,18 @@ Geometry in `src/core/winScreen.ts` and `src/core/jamScreen.ts`, drawing in `src
 | Win | no popup: the finished painting stays large under the lamp on the empty wall. Below it a paper card with its name, the room's progress strip, then "Next painting" and "Back to the room" |
 | Jam | the painting, the full tray and the tin that does not fit all stay in view. A red label under the painting counts the missing cells. The panel rises from the bottom, below the tray, says why the game is stuck and holds the ways out |
 
+| State | What changes |
+|---|---|
+| Room finished | a gold-rimmed card shows the new bucket pattern on three tins, with "Use it now"; the second button opens the album |
+| Universe finished | the main button leads to the party |
+| Last level played again | one button, back to the room |
+| Three defeats in a row | the hint button joins the panel; on a hard level a line of comfort sits beside the title |
+| Three missing cells or fewer | the red label adds "so close!" |
+| Extra slot used | the reason says so and "Start over" becomes the main button |
+| Short phone | one row of buttons in the jam panel; with the hint, "Start over" shrinks to its icon |
+
+The states the Gallery mockup does not show were approved on their own mockups in [`311-end/`](311-end/) (`node scripts/design/311-render.mjs`), with one change of wording: the card says "Room complete!", the word the map uses, not "Stage complete!".
+
 Motion: the panel rises in 260 ms; the wall darkens in 400 ms and the card settles in 240 ms. With reduced motion both become a 150 ms fade.
 
 ### Sharp drawing

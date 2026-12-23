@@ -67,8 +67,8 @@ test('a player who finished the game keeps everything and plays the next univers
   await openLevel(page, shipped + 1);
   await play(page, await mix<Move[]>(page, 'solution'));
   await waitSim(page, () => (window as unknown as { __mix: { overlay: string } }).__mix.overlay === 'win');
-  // The win panel shows the universe's progress with +1.
-  expect(await mix(page, 'universeProgress')).toEqual({ done: 1, total: shipped, plusOne: true });
+  // The win screen counts the new painting in its room (#311: the room's strip took the place of the universe bar).
+  expect(await mix(page, 'winText')).toMatch(/\nRoom 1, .+: 1 of 10 paintings$/);
   expect(await saved(page)).toMatchObject({ unlocked: shipped + 2, completed: [...all, shipped + 1], skin: 'gold' });
   if (shots) await page.screenshot({ path: `${shots}/02-vittoria-barra-universo.png` });
 });
@@ -98,7 +98,7 @@ test('completing the first stage of universe 2 unlocks the first colour of its b
   expect(await mix(page, 'completedStage')).toBe(stages.length + 1);
   expect(await mix(page, 'completedUniverse')).toBeNull();
   // The stage message comes after the name and the moves, it does not replace them (#155).
-  expect(await mix(page, 'winText')).toMatch(/^".+" painted in \d+ moves\nStage complete! New bucket pattern unlocked$/);
+  expect(await mix(page, 'winText')).toMatch(/^.+\n.+, \d+ moves(, boss)?\nRoom complete! New bucket pattern unlocked\nRoom 1, .+: 10 of 10 paintings$/);
   const buttons = await mix<{ second: { x: number; y: number } }>(page, 'winButtons');
   await page.waitForTimeout(PANEL_ARM_WAIT);
   await tap(page, buttons.second.x, buttons.second.y);
@@ -250,7 +250,8 @@ for (const [name, width, height] of [['360x640', 360, 640], ['412x915', 412, 915
       await play(page, await mix<Move[]>(page, 'solution'));
       await waitSim(page, () => (window as unknown as { __mix: { overlay: string } }).__mix.overlay === 'win');
       expect(await mix(page, 'completedUniverse')).toBeNull();
-      expect(await mix(page, 'universeProgress')).toEqual({ done: shipped, total: shipped, plusOne: false });
+      expect(await mix(page, 'completedStage')).toBeNull();
+      expect(await mix(page, 'winText')).toMatch(/\nRoom 10, .+: 10 of 10 paintings$/);
     });
   });
 }

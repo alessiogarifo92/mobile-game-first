@@ -1,9 +1,8 @@
 import Phaser from 'phaser';
-import { newlyCompletedStage, stageReward, stageSkin, type Skin } from '../../core/album';
+import { newlyCompletedStage, stageReward, type StageReward } from '../../core/album';
 import type { MessageKey } from '../../core/i18n';
-import { winPanelLayout, winPanelTop, type WinPanelLayout } from '../../core/winPanel';
 import { paintCount, winScreenLayout, type WinScreenLayout } from '../../core/winScreen';
-import { jamPanelLayout as jamScreenLayout, jamReason, jamTray, type JamPanelLayout as JamScreenLayout, type JamTray } from '../../core/jamScreen';
+import { jamPanelLayout, jamReason, jamTray, type JamPanelLayout, type JamTray } from '../../core/jamScreen';
 import { roomNumber } from '../../core/gallery';
 import { missingPrimaries, primariesOf } from '../../core/colors';
 import { cellDone, colorShown } from '../../core/rules';
@@ -14,13 +13,9 @@ import { currentLevel } from '../../core/mapLayout';
 import { blockExample, blockerAlpha, blockerSignature, refuseSlotLaunch, unlockColors, type BlockExample } from '../../core/blocked';
 import type { Primary } from '../../core/colors';
 import { comfortOffered } from '../../core/difficultyMark';
-import { JAM_BUTTON, JAM_CANVAS, jamPanelLayout, jamPanelTop, type JamPanelLayout } from '../../core/jamPanel';
 import { escapeKey, forecastLeftover, freeSlots, jamEscape, leftoverHint, urgentMark, type JamEscape, type LeftoverForecast, type UrgentMark } from '../../core/leftover';
 import { keyThreads, marchOffset, pulseAlpha, queueTabs, threadPath } from '../../core/marks';
-import { PANEL_ARM_MS, PANEL_FADE_MS, jamHintKey } from '../../core/panelInput';
 import { newlyCompletedUniverse } from '../../core/universeMenu';
-import { universeLevels, universeOf } from '../../core/universes';
-import { COLOR_CODES } from '../../core/colors';
 import {
   beltFull, beltLoad, continueWithExtraSlot, createGame, launchFromColumn, launchFromSlot, step, type GameState, type HitEvent, type Shooter,
 } from '../../core/sim';
@@ -38,7 +33,7 @@ import { ROOF_DEPTH, roofTies, tunnelRoof } from '../../core/tunnel';
 import { sfx } from '../audio';
 import { publishDebug } from '../debug';
 import {
-  LEVELS, STAGES, UNIVERSES, canOpen, getProgress, hintAvailable, levelBand, levelHint, levelTitle, markCompleted, markOf, markTip, recordDefeat, setSkin, setSound, stageTitle, t, tipSeen,
+  LEVELS, STAGES, canOpen, getProgress, hintAvailable, levelBand, levelHint, levelTitle, markCompleted, markOf, markTip, recordDefeat, setSkin, setSound, stageTitle, t, tipSeen,
 } from '../store';
 import { BLUE, BROWN, GREEN, ORANGE, PURPLE, RED, YELLOW } from '../../core/colors';
 import { PAINT, SYMBOL, THEME, css } from '../theme';
@@ -52,7 +47,7 @@ import { HAND_W, drawHand, iconButton } from '../icons';
 import { drawJamTray } from '../endArt';
 import { openJam, openWin } from '../endScreens';
 import { drawFrame, drawNameCard, drawRoom, drawTray } from '../playArt';
-import { button, cellAt, drawDashed, drawDashedDrop, drawCell, drawFilm, drawIce, drawTunnel, drawStone, iceCounter, keyIcon, label, lockIcon, onTap, progressBar, screenBackground, textStyle, tinAt } from '../ui';
+import { button, cellAt, drawDashed, drawDashedDrop, drawCell, drawFilm, drawIce, drawTunnel, drawStone, iceCounter, keyIcon, label, lockIcon, onTap, screenBackground, textStyle, tinAt } from '../ui';
 import { openView, unitsPerCssPixel, viewHeight } from '../view';
 
 const TICK_MS = 85;
@@ -62,8 +57,6 @@ const CELL_INSET = 1;
 const EMPTY_MS = 220;
 /** The round header buttons (#310): back and the legend at the left, sound and restart at the right. */
 const HEADER = { home: { x: 60, y: 60 }, legend: { x: 160, y: 60 }, sound: { x: VIEW.width - 160, y: 60 }, retry: { x: VIEW.width - 60, y: 60 } };
-/** The stuck tin on the jam panel. */
-const PANEL_TIN = 80;
 /** How long a refused tap shakes its column and highlights the belt indicator. */
 const REFUSE_MS = 450;
 /** How long the pixels that block a refused waiting bucket stay circled (#146). */
@@ -107,7 +100,7 @@ export class PlayScene extends Phaser.Scene {
   /** The win screen while it shows (#311); `covered` once it hides the board, which is not drawn any more. */
   private win: { layout: WinScreenLayout; covered: boolean } | null = null;
   /** The jam while its panel shows (#311): the panel, and the tray on its way to the left edge. */
-  private jam: { panel: JamScreenLayout; tray: JamTray; missing: string } | null = null;
+  private jam: { panel: JamPanelLayout; tray: JamTray; missing: string; near: boolean; comfort: boolean } | null = null;
   private slotFrames!: Phaser.GameObjects.Graphics;
   private solution: ReturnType<typeof solve>['moves'] | undefined;
   private ended = false;
@@ -148,12 +141,7 @@ export class PlayScene extends Phaser.Scene {
   private completedStage: number | null = null;
   /** The universe this win completes for the first time: the win panel leads to its party. */
   private completedUniverse: number | null = null;
-  /** Whether this win is the first on this level (the universe bar shows +1). */
-  private firstWin = false;
-  private universeDone: { done: number; total: number; plusOne: boolean } | null = null;
   private winText = '';
-  private winHint = '';
-  private rewardButton: Phaser.GameObjects.Container | null = null;
   /** Where the belt load is written (#310), published so tests can check it stays clear of the tray. */
   private beltMarks: { x: number; y: number; w: number; h: number } | null = null;
   /** Last launch refused because the belt was full: the tapped column or slot shakes for a moment. */
@@ -197,7 +185,6 @@ export class PlayScene extends Phaser.Scene {
     this.acc = 0;
     this.texts = [];
     this.overlay = null;
-    this.jamL = null;
     this.win = null;
     this.jam = null;
     this.ended = false;
@@ -205,11 +192,7 @@ export class PlayScene extends Phaser.Scene {
     this.solution = undefined;
     this.completedStage = null;
     this.completedUniverse = null;
-    this.firstWin = false;
-    this.universeDone = null;
     this.winText = '';
-    this.winHint = '';
-    this.rewardButton = null;
     this.guide = null;
     this.escape = null;
     this.message = null;
@@ -1353,7 +1336,6 @@ export class PlayScene extends Phaser.Scene {
       const before = getProgress().completed;
       this.completedStage = newlyCompletedStage(LEVELS, before, this.level.id);
       this.completedUniverse = newlyCompletedUniverse(LEVELS, before, this.level.id);
-      this.firstWin = !before.includes(this.level.id);
       markCompleted(this.level.id);
       // #178: the panel opens now, fading in, rather than after a dead gap in which a tap meant for the board would
       // land on a panel button the moment it armed.
@@ -1371,37 +1353,22 @@ export class PlayScene extends Phaser.Scene {
     }
   }
 
-  private panel(title: string, height: number): Phaser.GameObjects.Container {
-    const shade = screenBackground(this, THEME.ink, 0.45).setInteractive();
-    const g = this.add.graphics();
-    const w = 600;
-    const y = (viewHeight(this) - height) / 2;
-    g.fillStyle(THEME.bg, 1);
-    g.fillRoundedRect((VIEW.width - w) / 2, y, w, height, THEME.radius.panel);
-    const t = label(this, VIEW.width / 2, y + 70, title, THEME.type.xl);
-    this.overlay = this.add.container(0, 0, [shade, g, t]).setDepth(10);
-    return this.overlay;
-  }
-
-  /** The win panel's layout: the larger one when a just-finished stage gives a bucket style (#153). */
-  private winLayout(): WinPanelLayout {
-    return winPanelLayout(stageReward(this.completedStage, getProgress().skin) !== null);
-  }
-
-  /** Whether this win has the full screen of #311 (else the earlier panel), and that screen's layout. */
-  private plainWin(): boolean {
-    return this.layout.tall && !this.completedStage && this.level.id < LEVELS.length;
-  }
-
+  /** The win screen's layout: with the reward card when a just-finished room gives a bucket style (#153). */
   private winScreenL(): WinScreenLayout {
-    return winScreenLayout({ width: this.level.width, height: this.level.height, screenHeight: viewHeight(this), reward: false, second: true });
+    const { width, height, id } = this.level;
+    const second = this.completedStage !== null || id < LEVELS.length;
+    return winScreenLayout({ width, height, screenHeight: viewHeight(this), reward: this.stageReward() !== null, second });
+  }
+
+  private stageReward(): StageReward | null {
+    return stageReward(this.completedStage, getProgress().skin);
   }
 
   /**
    * The win screen (#311): no panel over the board, the finished painting under its lamp, its name, the room's ten
    * paintings and where to go next. It covers the whole screen, so once it has faded in nothing behind it is drawn.
    */
-  private showWinScreen(): void {
+  private showWin(): void {
     const { level } = this;
     const screenHeight = viewHeight(this);
     const layout = this.winScreenL();
@@ -1414,12 +1381,29 @@ export class PlayScene extends Phaser.Scene {
     const name = levelTitle(level.id);
     const info = STAGES.find((s) => s.id === level.stage);
     const roomText = t('win.room', { room: roomNumber(level.stage), name: info ? stageTitle(info.key) : '', n: room.filter((r) => r.done).length, total: room.length });
-    this.winText = [name, line, roomText].join('\n');
+    const reward = this.stageReward();
+    const rewardText = t('win.stageComplete');
+    this.winText = [name, line, ...(reward ? [rewardText] : []), roomText].join('\n');
+    const party = this.completedUniverse;
+    const stage = this.completedStage;
+    const isLast = level.id >= LEVELS.length;
+    const toRoom = () => this.scene.start('menu', { stage: level.stage });
     this.win = { layout, covered: false };
     this.overlay = openWin(this, {
       layout, level, screenHeight, title: t('win.title'), name, line, room, roomText,
-      next: { text: t('win.next'), onClick: () => this.scene.start('play', { levelId: level.id + 1 }) },
-      secondary: { text: t('win.map'), name: 'map', onClick: () => this.scene.start('menu', { stage: level.stage }) },
+      next: party ? { text: t('universes.celebrate'), onClick: () => this.scene.start('universeEnd', { universe: party }) }
+        : isLast ? { text: t('win.map'), onClick: toRoom }
+          : { text: t('win.next'), onClick: () => this.scene.start('play', { levelId: level.id + 1 }) },
+      secondary: stage ? { text: t('win.toAlbum'), name: 'album', onClick: () => this.scene.start('album', { stage }) }
+        : { text: t('win.map'), name: 'map', onClick: toRoom },
+      reward: reward && {
+        skin: reward.skin, text: rewardText, useText: t('win.useSkin'), inUseText: `✓ ${t('album.inUse')}`,
+        inUse: () => getProgress().skin === reward.skin,
+        onUse: () => {
+          if (setSkin(reward.skin)) sfx.unlock();
+          this.publish();
+        },
+      },
       reducedMotion: this.reducedMotion,
       onCovered: () => {
         if (this.win) this.win.covered = true;
@@ -1430,144 +1414,41 @@ export class PlayScene extends Phaser.Scene {
     this.publish();
   }
 
-  private showWin(): void {
-    if (this.plainWin()) {
-      this.showWinScreen();
-      return;
-    }
-    // On a tall screen the panel covers the name card and names the picture itself.
-    if (this.layout.tall) this.nameCard.setVisible(false);
-    const L = this.winLayout();
-    const c = this.panel(t('win.title'), L.height);
-    const top = winPanelTop(L, viewHeight(this));
-    const size = L.pictureSize;
-    const cell = Math.floor(size / Math.max(this.level.width, this.level.height));
-    const ox = VIEW.width / 2 - (cell * this.level.width) / 2;
-    const oy = top + L.picture;
-    const g = this.add.graphics();
-    this.level.targets.forEach((t, i) => {
-      if (!t) return;
-      g.fillStyle(PAINT[t]!, 1);
-      g.fillRect(ox + (i % this.level.width) * cell, oy + Math.floor(i / this.level.width) * cell, cell - 1, cell - 1);
-    });
-    c.add(g);
-    // A stage beyond the skin list is celebrated without promising a new style.
-    const stageDone = this.completedStage && (stageSkin(this.completedStage) ? t('win.stageComplete') : t('win.stageCompleteNoSkin'));
-    // The stage message adds to the name and moves, it does not replace them (#155).
-    const summary = t('win.summary', { name: levelTitle(this.level.id), moves: this.moves });
-    // #73: with no stage message to say, a hard level or a boss gets one quiet line in the stage line's place.
-    const mark = markOf(this.level.id);
-    const markLine = !stageDone && mark ? (mark === 'boss' ? `★ ${t('diff.winBoss')}` : `◆ ${t('diff.winHard')}`) : '';
-    this.winText = stageDone ? `${summary}\n${stageDone}` : markLine ? `${summary}\n${markLine}` : summary;
-    c.add(label(this, VIEW.width / 2, top + L.summary, summary, THEME.type.sm, THEME.subCss, false).setWordWrapWidth(520));
-    const stageLabel = stageDone ? label(this, VIEW.width / 2, top + L.stage, stageDone, THEME.type.sm, THEME.inkCss, true).setWordWrapWidth(560) : null;
-    if (stageLabel) c.add(stageLabel);
-    else if (markLine) c.add(label(this, VIEW.width / 2, top + L.stage + 10, markLine, THEME.type.sm, THEME.inkCss, true).setWordWrapWidth(560));
-    // #153: the new style on three jars, with a button that puts it on the buckets right away.
-    const reward = stageReward(this.completedStage, getProgress().skin);
-    if (reward && L.card) this.addRewardCard(c, reward.skin, top, L.card);
-    // #177 (P7): say where the new style lives and what the Album button is for,
-    // hung under the stage line wherever it ends (it wraps to two lines in Italian), or under the reward card (#153).
-    const albumHint = this.completedStage && stageSkin(this.completedStage) ? t('win.albumHint') : '';
-    if (albumHint && stageLabel) {
-      const hintY = L.hint === null ? stageLabel.y + stageLabel.height / 2 + 4 : top + L.hint;
-      c.add(label(this, VIEW.width / 2, hintY, albumHint, THEME.type.xs, THEME.subCss, false).setWordWrapWidth(560).setOrigin(0.5, 0));
-    }
-    this.winHint = albumHint;
-    this.addUniverseProgress(c, top + L.progress);
-    const isLast = this.level.id >= LEVELS.length;
-    const party = this.completedUniverse;
-    const nextLabel = party ? t('universes.celebrate') : t(isLast ? 'win.map' : 'win.next');
-    c.add(button(this, VIEW.width / 2, top + L.next, party ? 460 : 360, 88, nextLabel, () => {
-      if (party) this.scene.start('universeEnd', { universe: party });
-      else if (isLast) this.scene.start('menu');
-      else this.scene.start('play', { levelId: this.level.id + 1 });
-    }, { name: 'next', armMs: PANEL_ARM_MS }));
-    const stage = this.completedStage;
-    c.add(button(this, VIEW.width / 2, top + L.second, 260, 64, t(stage ? 'win.album' : 'win.map'), () => {
-      if (stage) this.scene.start('album', { stage });
-      else this.scene.start('menu');
-    }, { fill: THEME.belt, color: THEME.inkCss, size: THEME.type.sm, name: stage ? 'album' : 'map', armMs: PANEL_ARM_MS }));
-    c.setAlpha(0);
-    this.tweens.add({ targets: c, alpha: 1, duration: PANEL_FADE_MS, ease: 'Quad.easeOut' });
-    this.publish();
-  }
-
-  /**
-   * #153 (finding F9): the style the stage just gave, drawn on a red, a yellow and a blue jar as in the album, and a
-   * "use it now" button that puts it on the buckets; once used, the button reads "in use" and does nothing more.
-   */
-  private addRewardCard(c: Phaser.GameObjects.Container, skin: Skin, top: number, card: NonNullable<WinPanelLayout['card']>): void {
-    const bg = this.add.graphics();
-    bg.fillStyle(THEME.paper, 1);
-    bg.fillRoundedRect(100, top + card.top, VIEW.width - 200, card.height, THEME.radius.panel);
-    bg.lineStyle(3, THEME.gold, 1);
-    bg.strokeRoundedRect(100, top + card.top, VIEW.width - 200, card.height, THEME.radius.panel);
-    c.add(bg);
-    const jars = this.add.graphics();
-    [RED, YELLOW, BLUE].forEach((color, k) => drawTin(jars, { x: VIEW.width / 2 - 110 + k * 110, y: top + card.jars, size: card.jarSize, color, skin }));
-    c.add(jars);
-    const y = top + card.use;
-    const draw = (): void => {
-      this.rewardButton?.destroy();
-      const inUse = getProgress().skin === skin;
-      this.rewardButton = inUse
-        ? button(this, VIEW.width / 2, y, 300, 76, `✓ ${t('album.inUse')}`, () => {}, { fill: THEME.belt, color: THEME.inkCss, size: THEME.type.sm, name: 'skin-in-use' })
-        : button(this, VIEW.width / 2, y, 300, 76, t('win.useSkin'), () => {
-            if (setSkin(skin)) sfx.unlock();
-            draw();
-            this.publish();
-          }, { size: THEME.type.sm, name: 'skin-use', armMs: PANEL_ARM_MS });
-      c.add(this.rewardButton);
-    };
-    draw();
-  }
-
-  /** The universe's x/100 under the summary, with "+1" on a first win (goal gradient, #91). */
-  private addUniverseProgress(c: Phaser.GameObjects.Container, y: number): void {
-    const universe = universeOf(LEVELS, this.level.id) ?? 1;
-    const ids = universeLevels(LEVELS, universe);
-    const { completed } = getProgress();
-    const done = ids.filter((id) => completed.includes(id)).length;
-    const info = UNIVERSES.find((u) => u.id === universe);
-    const g = this.add.graphics();
-    progressBar(g, 140, y - 8, 300, 16, done / Math.max(1, ids.length), info ? PAINT[COLOR_CODES[info.color]!]! : THEME.ink);
-    c.add(g);
-    const count = `${t('map.progress', { done, total: ids.length })}${this.firstWin ? '  +1' : ''}`;
-    c.add(label(this, 460, y, count, THEME.type.xs, THEME.inkCss).setOrigin(0, 0.5));
-    this.universeDone = { done, total: ids.length, plusOne: this.firstWin };
-  }
-
-  /**
-   * The jam panel's layout (#93, #299), set when the panel is drawn (its texts are measured first) and published so tests
-   * tap what is drawn; null while no jam panel shows. The hint button shows only after three defeats in a row, and
-   * "+1 slot" only once per attempt.
-   */
-  private jamL: (JamPanelLayout & { top: number }) | null = null;
-
   /**
    * The jam (#311): the painting, the full tray and the tin that does not fit stay in sight, the tray moves aside to make
    * room for that tin, and a panel rises under them with the reason and the ways on.
    */
-  private showJamScreen(): void {
-    const panel = jamScreenLayout({
-      trayBottom: this.layout.tray.y + this.layout.tray.h, screenHeight: viewHeight(this), continueOffered: !this.gs.extraSlotUsed, hintOffered: false,
+  private showJam(): void {
+    // The hint is offered only after three defeats in a row (#93), and "one more slot" only once per attempt (#151).
+    const hintOffered = hintAvailable(this.level.id);
+    const used = this.gs.extraSlotUsed;
+    const panel = jamPanelLayout({
+      trayBottom: this.layout.tray.y + this.layout.tray.h, screenHeight: viewHeight(this), continueOffered: !used, hintOffered,
     });
     const why = jamReason(this.gs.jammed, this.gs.slots);
-    const missing = t('jam.missing', { n: this.missingList.length });
-    const jam = { panel, tray: jamTray(this.layout, 0), missing };
+    const n = this.missingList.length;
+    const near = nearMiss(n);
+    const left = t('jam.missing', { n });
+    const missing = near ? t('jam.nearMiss', { missing: left }) : left;
+    const reason = why ? t('jam.reason', {
+      color: t(`jam.color.${why.color}` as MessageKey), n: why.shots, places: t(`jam.places.${why.slots}` as MessageKey),
+      taken: t((why.sameColor ? `jam.taken.${why.sameColor}` : 'jam.taken') as MessageKey),
+    }) : '';
+    // #73: on a hard level, after three defeats, a line of comfort beside the title.
+    const comfort = comfortOffered(levelBand(this.level.id), hintOffered);
+    const jam = { panel, tray: jamTray(this.layout, 0), missing, near, comfort };
     this.jam = jam;
     this.beltMarks = null;
     this.showMessage();
     this.overlay = openJam(this, {
-      panel, tray: jamTray(this.layout), screenHeight: viewHeight(this), message: this.layout.message, missing,
+      panel, tray: jamTray(this.layout), screenHeight: viewHeight(this), tall: this.layout.tall, message: this.layout.message, missing,
       stuck: t('jam.stuck'),
       title: t('jam.title'),
-      reason: why ? t('jam.reason', {
-        color: t(`jam.color.${why.color}` as MessageKey), n: why.shots, places: t(`jam.places.${why.slots}` as MessageKey),
-        taken: t((why.sameColor ? `jam.taken.${why.sameColor}` : 'jam.taken') as MessageKey),
-      }) : '',
-      continue: { text: t('jam.continue'), onClick: () => this.takeExtraSlot() },
+      reason: used ? `${reason} ${t('jam.used')}`.trim() : reason,
+      comfort: comfort ? t('diff.jamHard') : null,
+      continue: { text: t('jam.continue'), under: t('jam.once'), onClick: () => this.takeExtraSlot() },
+      // #93: a free hint: a new attempt on the same level, with its first move marked.
+      hint: { text: t('jam.hint'), onClick: () => this.scene.restart({ levelId: this.level.id, hint: true }) },
       retry: { text: t('jam.retry'), onClick: () => this.restart() },
       reducedMotion: this.reducedMotion,
       onRise: (k) => {
@@ -1584,101 +1465,11 @@ export class PlayScene extends Phaser.Scene {
     this.layout = computeLayout(this.level.width, this.level.height, this.gs.slots.length, this.level.columns.length, viewHeight(this));
     this.overlay?.destroy();
     this.overlay = null;
-    this.jamL = null;
     this.jam = null;
     this.drawSlotFrames();
     this.showMessage();
     this.ended = false;
     this.publish();
-  }
-
-  private showJam(): void {
-    const n = this.missingList.length;
-    const hintOffered = hintAvailable(this.level.id);
-    if (this.layout.tall && !this.gs.extraSlotUsed && !hintOffered && !nearMiss(n)) {
-      this.showJamScreen();
-      return;
-    }
-    // #151: say why the panel offers "+1 slot" (once per attempt) or only "Retry"; three lines once it has been used.
-    const note = label(this, VIEW.width / 2, 0, t(jamHintKey(this.gs.extraSlotUsed)), THEME.type.xs, THEME.inkCss, false);
-    // #73: on a hard level, after three defeats, a line of comfort under the note (it wraps, more often in Italian).
-    const comfort = comfortOffered(levelBand(this.level.id), hintOffered)
-      ? label(this, VIEW.width / 2, 0, t('diff.jamHard'), THEME.type.xs, THEME.inkCss, false).setWordWrapWidth(520)
-      : null;
-    // #299: stack the texts by their measured heights, so the three-line note never runs into the comfort line.
-    const layout = jamPanelLayout({
-      nearMiss: nearMiss(n),
-      noteHeight: note.height,
-      comfortHeight: comfort?.height ?? null,
-      continueOffered: !this.gs.extraSlotUsed,
-      hintOffered,
-    });
-    const L = { ...layout, top: jamPanelTop(layout, viewHeight(this)) };
-    this.jamL = L;
-    const c = this.panel(t('jam.title'), L.height);
-    const top = L.top;
-    // The panel covers the slots: the tin that does not fit shows beside the title too (#309).
-    const stuck = this.gs.jammed[0];
-    if (stuck) {
-      const g = this.add.graphics();
-      c.add(g);
-      tinAt(this, g, (o) => c.add(o), { x: 150, y: top + 64, size: PANEL_TIN, color: stuck.color, ammo: stuck.ammo, start: stuck.start, skin: getProgress().skin, mark: 'stuck' });
-    }
-    c.add(label(this, VIEW.width / 2, top + 146, t('jam.body'), THEME.type.sm, THEME.subCss, false));
-    c.add(label(this, VIEW.width / 2, top + 196, t('jam.missing', { n }), THEME.type.sm, THEME.inkCss, true));
-    if (L.near !== null) c.add(label(this, VIEW.width / 2, top + L.near, t('jam.nearMiss', { missing: t('jam.missing', { n }) }), THEME.type.md, THEME.inkCss, true));
-    c.add(this.missingCanvas(top + L.canvas));
-    c.add(note.setY(top + L.note));
-    if (comfort && L.comfort !== null) c.add(comfort.setY(top + L.comfort));
-    if (L.continue !== null) {
-      c.add(button(this, VIEW.width / 2, top + L.continue, 420, JAM_BUTTON.continue, t('jam.continue'), () => this.takeExtraSlot(), { name: 'continue', armMs: PANEL_ARM_MS }));
-    }
-    // #93: a free hint, separate from the "+1 slot" ad: a new attempt on the same level, with its first move marked.
-    if (L.hint !== null) {
-      c.add(button(this, VIEW.width / 2, top + L.hint, 360, JAM_BUTTON.hint, `👆 ${t('jam.hint')}`, () => this.scene.restart({ levelId: this.level.id, hint: true }), {
-        fill: THEME.paper,
-        color: THEME.inkCss,
-        name: 'hint',
-        armMs: PANEL_ARM_MS,
-      }));
-    }
-    c.add(button(this, VIEW.width / 2, top + L.retry, 300, JAM_BUTTON.retry, t('jam.retry'), () => this.restart(), {
-      fill: this.gs.extraSlotUsed ? THEME.ink : THEME.belt,
-      color: this.gs.extraSlotUsed ? '#ffffff' : THEME.inkCss,
-      name: 'retry-panel',
-      armMs: PANEL_ARM_MS,
-    }));
-    this.publish();
-  }
-
-  /**
-   * The picture as it stood at the jam (#93): finished pixels in their colour, missing ones as an empty square with an
-   * outline and a cross, so the shape tells them apart and not only the colour.
-   */
-  private missingCanvas(oy: number): Phaser.GameObjects.Graphics {
-    const { width: w, height: h } = this.level;
-    const cell = Math.floor(JAM_CANVAS / Math.max(w, h));
-    const ox = VIEW.width / 2 - (cell * w) / 2;
-    const missing = new Set(this.missingList);
-    const g = this.add.graphics();
-    this.level.targets.forEach((target, i) => {
-      if (!target) return;
-      const x = ox + (i % w) * cell;
-      const y = oy + Math.floor(i / w) * cell;
-      if (!missing.has(i)) {
-        g.fillStyle(PAINT[target]!, 1);
-        g.fillRect(x, y, cell - 1, cell - 1);
-        return;
-      }
-      g.fillStyle(THEME.paper, 1);
-      g.fillRect(x, y, cell - 1, cell - 1);
-      g.lineStyle(2, THEME.ink, 1);
-      g.strokeRect(x + 1, y + 1, cell - 3, cell - 3);
-      const m = Math.max(3, Math.floor(cell / 4));
-      g.lineBetween(x + m, y + m, x + cell - 1 - m, y + cell - 1 - m);
-      g.lineBetween(x + cell - 1 - m, y + m, x + m, y + cell - 1 - m);
-    });
-    return g;
   }
 
   private solutionMoves(): ReturnType<typeof solve>['moves'] {
@@ -1693,23 +1484,16 @@ export class PlayScene extends Phaser.Scene {
     return { started: this.pixelRevealCount, running, reduced: this.reducedMotion, frame };
   }
 
-  /** Where the win panel's buttons are; `use` only while the reward card offers "use it now". */
+  /** Where the win screen's buttons are; `use` only while the reward card offers "use it now". */
   private winButtons(): { next: WinPoint; second: WinPoint; use: WinPoint | null } {
-    if (this.plainWin()) {
-      const { next, secondary } = this.win?.layout ?? this.winScreenL();
-      return { next: middle(next), second: middle(secondary ?? next), use: null };
-    }
-    const L = this.winLayout();
-    const top = winPanelTop(L, viewHeight(this));
-    const x = VIEW.width / 2;
-    const offer = this.overlay && this.gs.status === 'won' && L.card && this.rewardButton?.name === 'skin-use';
-    return { next: { x, y: top + L.next }, second: { x, y: top + L.second }, use: offer ? { x, y: top + L.card!.use } : null };
+    const { next, secondary, reward } = this.win?.layout ?? this.winScreenL();
+    const offer = this.win && reward && !this.stageReward()?.inUse;
+    return { next: middle(next), second: middle(secondary ?? next), use: offer ? middle(reward.use) : null };
   }
 
   private publish(): void {
     const gs = this.gs;
     const solutionOf = () => this.solutionMoves();
-    const jam = this.overlay && gs.status !== 'won' ? this.jamL : null;
     publishDebug({
       scene: 'play',
       offsetY: 0,
@@ -1720,12 +1504,10 @@ export class PlayScene extends Phaser.Scene {
       overlay: this.overlay ? (gs.status === 'won' ? 'win' : 'jam') : null,
       completedStage: this.completedStage,
       completedUniverse: this.completedUniverse,
-      universeProgress: this.universeDone,
       winText: this.winText,
-      winHint: this.winHint,
       winButtons: this.winButtons(),
       // #153: the style the finished stage gave, and whether it is on the buckets now.
-      reward: this.completedStage === null ? null : stageReward(this.completedStage, getProgress().skin),
+      reward: this.stageReward(),
       skin: getProgress().skin,
       beltBusy: gs.belt.length + gs.pending.length > 0,
       belt: beltLoad(gs),
@@ -1777,17 +1559,13 @@ export class PlayScene extends Phaser.Scene {
         continue: this.jam.panel.continue && middle(this.jam.panel.continue),
         hint: this.jam.panel.hint && middle(this.jam.panel.hint),
         retry: middle(this.jam.panel.retry),
-      } : jam && {
-        continue: jam.continue === null ? null : { x: VIEW.width / 2, y: jam.top + jam.continue },
-        hint: jam.hint === null ? null : { x: VIEW.width / 2, y: jam.top + jam.hint },
-        retry: { x: VIEW.width / 2, y: jam.top + jam.retry },
-      },
+      } : null,
       // #93: pixels left at the jam, the near-miss line, the defeat streak and the hinted first move.
       missingCount: this.missingList.length,
       missingList: this.missingList.slice(),
-      nearMiss: jam?.near != null,
-      // #73: where the line of comfort hangs (offset from the panel's top), null when it is not shown.
-      jamComfort: jam?.comfort ?? null,
+      nearMiss: this.jam?.near ?? false,
+      // #73: where the line of comfort hangs , null when it is not shown.
+      jamComfort: this.jam?.comfort ? middle(this.jam.panel.comfort).y : null,
       defeats: defeatsOn(getProgress(), this.level.id),
       hintMove: this.hintMove,
       hintShown: this.hintLayer !== null,

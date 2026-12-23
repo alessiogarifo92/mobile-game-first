@@ -14,22 +14,23 @@ async function start(page: Page, save: object) {
 
 const won = () => (window as unknown as { __mix: { overlay: string } }).__mix.overlay === 'win';
 
-test.describe('win panel ignores taps meant for the slots (#161)', () => {
+test.describe('win panel ignores taps meant for the board (#161)', () => {
   test.use({ viewport: { width: 412, height: 915 } });
 
-  test('a tap on a slot right after the win does not leave the level', async ({ page }) => {
+  test('a tap on a bucket right after the win does not leave the level', async ({ page }) => {
     await start(page, { unlocked: 166, completed: range(1, 165) });
     await openLevel(page, 166);
     const solution = await mix<Move[]>(page, 'solution');
-    const slots = await mix<Rect[]>(page, 'slots');
-    const slot = slots[1]!;
+    const columns = await mix<Rect[]>(page, 'columns');
     const panel = await mix<{ second: { x: number; y: number } }>(page, 'winButtons');
-    // The panel's "second" button lies over the lower part of this slot (#310): a tap there is the very case of the bug.
-    const at = { x: slot.x + slot.w / 2, y: panel.second.y - 20 };
-    expect(at.y).toBeGreaterThan(slot.y);
-    expect(at.y).toBeLessThan(slot.y + slot.h);
-    expect(Math.abs(panel.second.x - at.x)).toBeLessThan(130);
-    // Tap the slot in the same frame the panel shows up (a tap that is "in flight" at the win), from inside the page so
+    // The win screen's second button lies over the columns of buckets (#311; over the slots before): a tap meant for a
+    // bucket there is the very case of the bug.
+    const column = columns[1]!;
+    const at = { x: column.x + column.w / 2, y: panel.second.y };
+    expect(at.y).toBeGreaterThan(column.y);
+    expect(at.y).toBeLessThan(column.y + column.h);
+    expect(Math.abs(panel.second.x - at.x)).toBeLessThan(300);
+    // Tap the bucket in the same frame the panel shows up (a tap that is "in flight" at the win), from inside the page so
     // a slow runner cannot push it past the arming window.
     const tapped = page.evaluate(([x, y]) => new Promise<number>((resolve) => {
       const canvas = document.querySelector('canvas')!;
@@ -70,7 +71,7 @@ test.describe('stage boss win panel (#155, #154)', () => {
       await waitSim(page, won);
       const text = await mix<string>(page, 'winText');
       expect(text).toMatch(language === 'it' ? /\d+ mosse/ : /\d+ moves/);
-      expect(text).toContain(language === 'it' ? 'Stage completato!' : 'Stage complete!');
+      expect(text).toContain(language === 'it' ? 'Sala completata!' : 'Room complete!');
       expect(text).not.toContain('Mondo');
       if (shots) await page.screenshot({ path: `${shots}/0${language === 'it' ? 2 : 3}-boss-vittoria-${language}.png` });
     });

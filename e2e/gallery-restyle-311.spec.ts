@@ -38,7 +38,7 @@ const jammed = (levels as LevelDef[]).slice(10, 60)
   .filter((c) => c.moves && c.id % 10 !== 0)
   .sort((a, b) => a.moves!.length - b.moves!.length || a.id - b.id)[0]!;
 
-for (const size of [{ width: 412, height: 915 }]) {
+for (const size of [{ width: 360, height: 640 }, { width: 412, height: 915 }]) {
   for (const language of ['it', 'en'] as const) {
     const tag = `${size.width}x${size.height}-${language}`;
     test.describe(tag, () => {
