@@ -37,6 +37,9 @@ interface PillOptions {
 const ICON_W = 44;
 const ICON_GAP = 14;
 const PILL_PAD = 22;
+/** The same with the hand, which is wider: "Suggerimento" keeps 12 px beside it on a short phone. */
+const HAND_GAP = 8;
+const HAND_PAD = 16;
 
 /** A pill button filling `r`, with an icon before its text (or alone, without text); it takes taps once the screen has settled (#161). */
 function pillButton(scene: Phaser.Scene, r: Rect, text: string, o: PillOptions): Container {
@@ -49,20 +52,22 @@ function pillButton(scene: Phaser.Scene, r: Rect, text: string, o: PillOptions):
   }
   const parts: Phaser.GameObjects.GameObject[] = [g];
   const iconW = o.icon === 'hand' ? HAND_W : o.icon ? ICON_W : 0;
-  const taken = iconW && text ? iconW + ICON_GAP : iconW;
+  const hand = o.icon === 'hand';
+  const pad = hand ? HAND_PAD : PILL_PAD;
+  const taken = iconW && text ? iconW + (hand ? HAND_GAP : ICON_GAP) : iconW;
   const color = o.solid ? '#ffffff' : THEME.inkCss;
   const size = o.size ?? THEME.type.md;
   const lines = text ? [scene.add.text(0, o.under ? -15 : 0, text, textStyle(scene, 'head', size, color)).setOrigin(0, 0.5)] : [];
   if (o.under) lines.push(scene.add.text(0, 21, o.under, textStyle(scene, 'body', THEME.type.xs, color)).setOrigin(0, 0.5));
-  lines.forEach((line, i) => fitText(line, i ? THEME.type.xs : size, r.w - 2 * PILL_PAD - taken));
+  lines.forEach((line, i) => fitText(line, i ? THEME.type.xs : size, r.w - 2 * pad - taken));
   const left = -(Math.max(0, ...lines.map((line) => line.width)) + taken) / 2;
   for (const line of lines) line.setX(left + taken);
   parts.push(...lines);
-  if (o.icon === 'hand') {
-    const hand = scene.add.graphics();
-    drawHand(hand, 1);
-    parts.push(scene.add.container(left + 8, -24, [hand]).setScale(0.8));
-  } else if (o.icon) {
+  if (hand) {
+    const drawing = scene.add.graphics();
+    drawHand(drawing, 1);
+    parts.push(scene.add.container(left + 8, -24, [drawing]).setScale(0.8));
+  } else if (o.icon && o.icon !== 'hand') {
     const icon = scene.add.graphics().setPosition(left + ICON_W / 2, 0).setScale(text ? 0.9 : 1);
     drawIcon(icon, o.icon, o.solid ? THEME.paper : THEME.ink);
     parts.push(icon);
@@ -91,7 +96,7 @@ function rewardCard(scene: Phaser.Scene, R: NonNullable<WinScreenLayout['reward'
   const g = scene.add.graphics();
   drawRewardCard(g, R);
   R.tins.forEach((p, k) => drawTin(g, { ...p, size: R.tinSize, color: [RED, YELLOW, BLUE][k]!, skin: v.skin }));
-  const text = label(scene, R.text.x + R.text.w / 2, R.text.y + R.text.h / 2, v.text, THEME.type.xs, THEME.inkCss, false).setWordWrapWidth(R.text.w);
+  const text = label(scene, R.text.x + R.text.w / 2, R.text.y + R.text.h / 2, v.text, THEME.type.xs, THEME.inkCss, false).setWordWrapWidth(R.text.w, true);
   const holder = scene.add.container(0, 0);
   const draw = (): void => {
     holder.removeAll(true);
@@ -184,7 +189,7 @@ export interface JamView {
 /** What is missing under the picture, "no room" beside the stuck tin, and the panel that rises from the bottom edge. */
 export function openJam(scene: Phaser.Scene, v: JamView): Container {
   const P = v.panel;
-  const missing = label(scene, VIEW.width / 2, v.message.y + v.message.h / 2, v.missing, v.tall ? THEME.type.md : THEME.type.md - 4, '#ffffff');
+  const missing = scene.add.text(VIEW.width / 2, v.message.y + v.message.h / 2, v.missing, textStyle(scene, 'head', v.tall ? THEME.type.md : THEME.type.md - 4, '#ffffff')).setOrigin(0.5);
   const h = v.tall ? 68 : v.message.h;
   const w = missing.width + 56;
   const plate = scene.add.graphics();
@@ -197,13 +202,13 @@ export function openJam(scene: Phaser.Scene, v: JamView): Container {
   const title = label(scene, P.reason.x, P.titleY, v.title, P.height < 390 ? THEME.type.lg : THEME.type.xl).setOrigin(0, 0.5);
   let size: number = P.short ? THEME.type.xs : THEME.type.sm;
   const reason = label(scene, P.reason.x, P.reason.y + P.reason.h / 2, v.reason, size, THEME.inkCss, false)
-    .setOrigin(0, 0.5).setAlign('left').setWordWrapWidth(P.reason.w);
+    .setOrigin(0, 0.5).setAlign('left').setWordWrapWidth(P.reason.w, true);
   // Two lines: its longest wording (a used slot) goes down a little in size rather than up into the title.
   while ((reason.getWrappedText().length > 2 || reason.height > P.reason.h) && size > 20) reason.setFontSize(--size);
   const panel = scene.add.container(0, 0, [sheet, title, reason]);
   if (v.comfort) {
     panel.add(label(scene, P.comfort.x + P.comfort.w, P.comfort.y + P.comfort.h / 2, v.comfort, THEME.type.xs, THEME.subCss, false)
-      .setOrigin(1, 0.5).setAlign('right').setWordWrapWidth(P.comfort.w));
+      .setOrigin(1, 0.5).setAlign('right').setWordWrapWidth(P.comfort.w, true));
   }
   const small = { size: THEME.type.sm };
   if (P.continue) panel.add(pillButton(scene, P.continue, v.continue.text, { solid: true, icon: 'plus', under: v.continue.under, name: 'continue', onClick: v.continue.onClick, ...(P.short ? small : {}) }));
