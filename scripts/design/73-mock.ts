@@ -208,13 +208,13 @@ function board(ctx: CanvasRenderingContext2D, g: G, lang: string, id: number): R
     g.fillStyle(c === '.' ? THEME.emptyPixel : COL[c]!, c === '.' ? 1 : 0.3).fillRoundedRect(L.canvas.x + x * L.cell + 2, L.canvas.y + y * L.cell + 2, L.cell - 4, L.cell - 4, THEME.radius.cell);
   }));
   tc(ctx, translate(lang, 'play.belt', { used: 1, capacity: 4 }), THEME.space.md, L.slots[0]!.y - 20, THEME.type.xs, THEME.subCss, true, 'left');
-  tc(ctx, translate(lang, 'level.waiting'), 360, L.slots[0]!.y - 20, THEME.type.xs, THEME.subCss, true);
+  tc(ctx, translate(lang, 'play.waiting').toUpperCase(), 360, L.slots[0]!.y - 20, THEME.type.xs, THEME.subCss, true);
   L.slots.forEach((sl) => g.lineStyle(3, THEME.ink, 0.3).strokeRoundedRect(sl.x, sl.y, sl.w, sl.h, THEME.radius.jar));
   L.columns.forEach((c, i) => {
-    g.fillStyle(THEME.belt, 0.35).fillRoundedRect(c.x, c.y - 6, c.w, 3 * L.columnStep + 20, THEME.radius.jar);
+    g.fillStyle(THEME.belt, 0.35).fillRoundedRect(c.x, c.y - 6, c.w, 3 * 96 + 20, THEME.radius.jar);
     [0, 1, 2].forEach((k) => {
-      g.fillStyle(PAINT[[RED, YELLOW, BLUE][(i + k) % 3]!]!, 1).fillRoundedRect(c.x + 18, c.y + k * L.columnStep, L.jar, L.jar, THEME.radius.jar);
-      g.lineStyle(3, THEME.ink, 1).strokeRoundedRect(c.x + 18, c.y + k * L.columnStep, L.jar, L.jar, THEME.radius.jar);
+      g.fillStyle(PAINT[[RED, YELLOW, BLUE][(i + k) % 3]!]!, 1).fillRoundedRect(c.x + 18, c.y + k * 96, 84, 84, THEME.radius.jar);
+      g.lineStyle(3, THEME.ink, 1).strokeRoundedRect(c.x + 18, c.y + k * 96, 84, 84, THEME.radius.jar);
     });
   });
   return L;

@@ -134,8 +134,8 @@ export function drawMark(g: G, mark: TinMark, x: number, y: number, size: number
   }
 }
 
-/** Height of the drop on a tin of the board. */
-export const DROP_H = 50;
+/** Height of the drop on a tin `size` wide: it grows with the tin, and its number always fits (#310). */
+export const dropHeight = (size: number): number => Math.max(50, Math.min(64, Math.round(size * 0.5)));
 
 /**
  * The "will come back" drop (#309, #293): white like the label, so it is read as a note about the tin and not as paint
@@ -151,7 +151,7 @@ export function drawReturnDrop(g: G, x: number, y: number, h: number, leftover: 
 }
 
 /** The same drop where it belongs on a tin `size` wide centred on (x, y); `lift` as in `returnDropSpot`. */
-export function drawDropOnTin(g: G, x: number, y: number, size: number, leftover: number, h: number = DROP_H, lift?: number): TinText {
+export function drawDropOnTin(g: G, x: number, y: number, size: number, leftover: number, h: number = dropHeight(size), lift?: number): TinText {
   const at = returnDropSpot(tinGeometry(size), h, lift);
   return drawReturnDrop(g, x + at.x, y + at.y, h, leftover);
 }

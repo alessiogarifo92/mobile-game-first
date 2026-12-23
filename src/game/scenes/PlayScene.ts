@@ -4,7 +4,7 @@ import { winPanelLayout, winPanelTop, type WinPanelLayout } from '../../core/win
 import { missingPrimaries, primariesOf } from '../../core/colors';
 import { cellDone, colorShown } from '../../core/rules';
 import type { StoneEvent } from '../../core/sim';
-import { MIN_TOUCH_PX, VIEW, beltPoint, cellRect, computeLayout, contains, placeTipCard, slotAt, tipMinTouch, tipOkBand, type Layout } from '../../core/layout';
+import { MIN_TOUCH_PX, VIEW, beltPoint, cellRect, boardGap, computeLayout, contains, placeTipCard, HEADER_BOTTOM, slotAt, tipMinTouch, tipOkBand, type Layout } from '../../core/layout';
 import type { Level } from '../../core/level';
 import { currentLevel } from '../../core/mapLayout';
 import { blockExample, blockerAlpha, blockerSignature, refuseSlotLaunch, unlockColors, type BlockExample } from '../../core/blocked';
@@ -12,7 +12,7 @@ import type { Primary } from '../../core/colors';
 import { comfortOffered } from '../../core/difficultyMark';
 import { JAM_BUTTON, JAM_CANVAS, jamPanelLayout, jamPanelTop, type JamPanelLayout } from '../../core/jamPanel';
 import { escapeKey, forecastLeftover, freeSlots, jamEscape, leftoverHint, urgentMark, type JamEscape, type LeftoverForecast, type UrgentMark } from '../../core/leftover';
-import { beltLoadMarks, circlePoints, keyThreads, marchOffset, pulseAlpha, queueTabs, threadPath } from '../../core/marks';
+import { keyThreads, marchOffset, pulseAlpha, queueTabs, threadPath } from '../../core/marks';
 import { PANEL_ARM_MS, PANEL_FADE_MS, jamHintKey } from '../../core/panelInput';
 import { newlyCompletedUniverse } from '../../core/universeMenu';
 import { universeLevels, universeOf } from '../../core/universes';
@@ -21,7 +21,7 @@ import {
   beltFull, beltLoad, continueWithExtraSlot, createGame, launchFromColumn, launchFromSlot, step, type GameState, type HitEvent, type Shooter,
 } from '../../core/sim';
 import {
-  COLUMN_SHOWN, guideAllows, guideStep, needsGuide, showsLeftoverHints, tipOnBlockedTap, tipOnFullBelt, tipOnLevelStart, tipOnReturn, type CardTip, type GuideStep,
+  guideAllows, guideStep, needsGuide, showsLeftoverHints, tipOnBlockedTap, tipOnFullBelt, tipOnLevelStart, tipOnReturn, type CardTip, type GuideStep,
 } from '../../core/onboarding';
 import { solve, solveFrom, type Move } from '../../core/solver';
 import { missingCells, nearMiss } from '../../core/defeat';
@@ -40,29 +40,24 @@ import { BLUE, BROWN, GREEN, ORANGE, PURPLE, RED, YELLOW } from '../../core/colo
 import { PAINT, SYMBOL, THEME, css } from '../theme';
 import { drawChangeIcon } from '../changeIcon';
 import { ringFraction } from '../../core/tin';
-import { DROP_H, drawDropOnTin, drawMark, drawTin, drawWell, strokeRing, type TinSpec, type TinText } from '../tin';
+import { drawDropOnTin, drawMark, drawTin, drawWell, dropHeight, strokeRing, type TinSpec, type TinText } from '../tin';
 import { drawTipArt, hasSharedArt } from '../tipArt';
 import { LEGEND_ICON, drawLegendIcon } from '../legendArt';
 import { legendKeys, legendRows, type LegendId } from '../../core/legend';
+import { iconButton } from '../icons';
+import { drawFrame, drawNameCard, drawRoom, drawTray } from '../playArt';
 import { button, cellAt, drawDashed, drawDashedDrop, drawCell, drawFilm, drawIce, drawTunnel, drawStone, iceCounter, keyIcon, label, lockIcon, onTap, progressBar, screenBackground, textStyle, tinAt } from '../ui';
 import { openView, unitsPerCssPixel, viewHeight } from '../view';
 
 const TICK_MS = 85;
 /** Gap left around each pixel: the paper shows as a thin line between them (#308). */
 const CELL_INSET = 1;
-/** Sets how far apart two buckets board the belt (`boardGap`): part of the rules, so it did not change with the tins. */
-const BELT_JAR = 54;
-/** Width of the tins (#309): on the belt, in a waiting slot, at the front of a column and behind it (smaller, never faded). */
-const BELT_TIN = 60;
-const SLOT_TIN = 80;
-const FRONT_TIN = 96;
-/** The drop of a waiting tin sits lower than on a column, clear of the title over the slots. */
-const SLOT_DROP_LIFT = Math.PI / 9;
-const QUEUED_TIN = 74;
 /** How long an emptied tin stays in sight with its 0 before it leaves. */
 const EMPTY_MS = 220;
-/** The legend button in the header, between ◀ and the title (#293, #288). */
-const LEGEND_BUTTON = { x: 168, y: 64 };
+/** The round header buttons (#310): back and the legend at the left, sound and restart at the right. */
+const HEADER = { home: { x: 60, y: 60 }, legend: { x: 160, y: 60 }, sound: { x: VIEW.width - 160, y: 60 }, retry: { x: VIEW.width - 60, y: 60 } };
+/** The stuck tin on the jam panel. */
+const PANEL_TIN = 80;
 /** How long a refused tap shakes its column and highlights the belt indicator. */
 const REFUSE_MS = 450;
 /** How long the pixels that block a refused waiting bucket stay circled (#146). */
@@ -70,7 +65,7 @@ const REFUSE_MS = 450;
 const BLOCKERS_TIP_MS = 1800;
 /** Covered bucket reaching the front of its column: it turns over (squash, swap face, unsquash) in this time. */
 const REVEAL_MS = 420;
-/** Gap between the level name (or the hint) and the difficulty-change banner (#77, #229) that hangs under it. */
+/** Gap between the header and the difficulty-change banner (#77, #229) that hangs under it. */
 const BANNER_GAP = 8;
 const GUIDE_TEXT = { tap: 'guide.tap', watch: 'guide.watch', next: 'guide.next', free: 'guide.free' } as const;
 
@@ -94,9 +89,8 @@ export class PlayScene extends Phaser.Scene {
   private threads = 0;
   /** The legend sheet while open (#293, #288): it pauses the game like a tip card. */
   private legend: { card: Phaser.GameObjects.Container; rows: LegendId[]; others: LegendId[]; close: { x: number; y: number } } | null = null;
-  /** The way out of the jam a "!" warns about (#182), cached per belt tick; and what the subtitle showed before it. */
+  /** The way out of the jam a "!" warns about (#182), cached per belt tick. */
   private escape: { key: string; e: JamEscape | null } | null = null;
-  private subtitleBefore: { text: string; size: number; color: string } | null = null;
   private texts: Phaser.GameObjects.Text[] = [];
   private textIndex = 0;
   /** Pixels changed since the last redraw: several hits in one frame cost a single redraw. */
@@ -107,7 +101,11 @@ export class PlayScene extends Phaser.Scene {
   private solution: ReturnType<typeof solve>['moves'] | undefined;
   private ended = false;
   private moves = 0;
-  private subtitle!: Phaser.GameObjects.Text;
+  /** What the game has to say (a hint, the guide), and the way out of a jam, which goes first (#182): shown in place of the name card. */
+  private message: string | null = null;
+  private escapeText: string | null = null;
+  private nameCard!: Phaser.GameObjects.Container;
+  private messageStrip!: { box: Phaser.GameObjects.Graphics; text: Phaser.GameObjects.Text };
   /** Guided level 1: current step, or null when the player is on their own. */
   private guide: GuideStep | null = null;
   private guideLayer: Phaser.GameObjects.Container | null = null;
@@ -145,7 +143,7 @@ export class PlayScene extends Phaser.Scene {
   private winText = '';
   private winHint = '';
   private rewardButton: Phaser.GameObjects.Container | null = null;
-  /** Where the belt-load picture was drawn (#288), published so tests can check it stays clear of "waiting". */
+  /** Where the belt load is written (#310), published so tests can check it stays clear of the tray. */
   private beltMarks: { x: number; y: number; w: number; h: number } | null = null;
   /** Last launch refused because the belt was full: the tapped column or slot shakes for a moment. */
   private refused: { column: number; slot: number; at: number; belt: boolean } | null = null;
@@ -184,7 +182,7 @@ export class PlayScene extends Phaser.Scene {
     const id = canOpen(requested) ? requested : currentLevel(unlocked, completed, LEVELS.length);
     this.level = LEVELS[id - 1] ?? LEVELS[0]!;
     this.layout = computeLayout(this.level.width, this.level.height, this.level.slots, this.level.columns.length, viewHeight(this));
-    this.gs = createGame(this.level, { boardGap: Math.ceil((BELT_JAR + 4) / this.layout.cell) });
+    this.gs = createGame(this.level, { boardGap: boardGap(this.level.width, this.level.height, viewHeight(this)) });
     this.acc = 0;
     this.texts = [];
     this.overlay = null;
@@ -201,7 +199,8 @@ export class PlayScene extends Phaser.Scene {
     this.rewardButton = null;
     this.guide = null;
     this.escape = null;
-    this.subtitleBefore = null;
+    this.message = null;
+    this.escapeText = null;
     this.guideLayer = null;
     this.tip = null;
     this.legend = null;
@@ -238,49 +237,75 @@ export class PlayScene extends Phaser.Scene {
     return mark === 'hard' ? `◆ ${t('diff.hard')}  ·  ${name}` : name;
   }
 
+  /** The level's name, then its number and difficulty: on the card under the picture, or in the header on a short screen. */
+  private createNameCard(): void {
+    const { card, message, tall } = this.layout;
+    const mark = markOf(this.level.id);
+    const difficulty = mark === 'boss' ? `  ·  ★ ${t('diff.boss')}` : mark === 'hard' ? `  ·  ◆ ${t('diff.hard')}` : '';
+    const cx = card.x + card.w / 2;
+    const name = label(this, cx, card.y + (tall ? 32 : 26), levelTitle(this.level.id), THEME.type.md);
+    const number = label(this, cx, card.y + (tall ? 68 : 62), `${t('level.title', { n: this.level.id })}${difficulty}`, THEME.type.xs, THEME.subCss, false);
+    if (tall) {
+      const w = Math.min(VIEW.width - 2 * THEME.space.md, Math.max(card.w, name.width + 2 * THEME.space.lg, number.width + 2 * THEME.space.lg));
+      const paper = this.add.graphics();
+      drawNameCard(paper, { ...card, x: cx - w / 2, w });
+      this.nameCard = this.add.container(0, 0, [paper, name, number]);
+    } else {
+      // Between the header's buttons: a long name gets smaller rather than reach them.
+      for (const line of [name, number]) line.setScale(Math.min(1, card.w / line.width));
+      this.nameCard = this.add.container(0, 0, [name, number]);
+    }
+    // Over the guide's veil (depth 8), which its text explains; under the tip cards.
+    const box = this.add.graphics().setDepth(9);
+    const text = label(this, cx, message.y + message.h / 2, '', THEME.type.xs, THEME.paperCss, false).setWordWrapWidth(message.w - 2 * THEME.space.sm).setDepth(9);
+    this.messageStrip = { box, text };
+  }
+
+  private say(message: string | null): void {
+    this.message = message;
+    this.showMessage();
+  }
+
+  /** Shows what there is to say, in place of the name card or, on a short screen, in the strip above the table. */
+  private showMessage(): void {
+    const message = this.escapeText ?? this.message;
+    const { box, text } = this.messageStrip;
+    this.nameCard.setVisible(message === null || !this.layout.tall);
+    text.setText(message ?? '');
+    box.clear();
+    if (message === null) return;
+    const area = this.layout.message;
+    const h = Math.max(area.h, text.height + THEME.space.sm);
+    // A second line grows upwards, never over the tray.
+    const y = this.layout.tall ? area.y + (area.h - h) / 2 : area.y + area.h - h;
+    text.setY(y + h / 2);
+    box.fillStyle(THEME.ink, 1);
+    box.fillRoundedRect(area.x, y, area.w, h, THEME.radius.chip);
+  }
+
   create(): void {
     openView(this);
     const { layout } = this;
-    screenBackground(this, THEME.bg);
+    screenBackground(this, THEME.wall);
+    const room = this.add.graphics();
+    drawRoom(room, layout, viewHeight(this));
+    drawFrame(room, layout);
 
-    label(this, VIEW.width / 2, 62, t('level.title', { n: this.level.id }), THEME.type.lg);
-    const hint = levelHint(this.level.id);
-    // The hint takes the subtitle line; the level name is shown again on the win panel.
-    this.subtitle = label(this, VIEW.width / 2, 110, hint ?? this.subtitleText(), hint ? THEME.type.xs : THEME.type.sm, hint ? THEME.inkCss : THEME.subCss, !!hint);
-    // Top-anchored so a two-line guide text grows down, away from the title.
-    this.subtitle.setWordWrapWidth(VIEW.width - 2 * THEME.space.md).setOrigin(0.5, 0).setY(96);
-    button(this, 60, 64, 84, 64, '◀', () => this.scene.start('menu'), { fill: THEME.belt, color: THEME.inkCss, name: 'home' });
-    button(this, VIEW.width - 60, 64, 84, 64, '⟲', () => this.restart(), { fill: THEME.belt, color: THEME.inkCss, name: 'retry' });
-    // Muted keeps the same note, faded: a ✕ read as a close button. Spaced from ⟲ so the two are not mistaken.
-    const soundBtn = button(this, VIEW.width - 180, 64, 84, 64, '♪', () => {
+    iconButton(this, HEADER.home.x, HEADER.home.y, 'back', () => this.scene.start('menu'), 'home');
+    // The legend (#293, #288): every sign of the board in one sheet, opened any time from the header.
+    iconButton(this, HEADER.legend.x, HEADER.legend.y, 'legend', () => this.openLegend(), 'legend');
+    const soundIcon = () => (getProgress().sound ? 'soundOn' : 'soundOff');
+    const sound = iconButton(this, HEADER.sound.x, HEADER.sound.y, soundIcon(), () => {
       const on = !getProgress().sound;
       setSound(on);
       sfx.enabled = on;
-      (soundBtn.list[1] as Phaser.GameObjects.Text).setAlpha(on ? 1 : 0.3);
-    }, { fill: THEME.belt, color: THEME.inkCss, name: 'sound' });
-    // The legend (#293, #288): every sign of the board in one sheet, opened any time from the header.
-    button(this, LEGEND_BUTTON.x, LEGEND_BUTTON.y, 84, 64, 'i', () => this.openLegend(), { fill: THEME.belt, color: THEME.inkCss, name: 'legend' });
+      sound.setIcon(soundIcon());
+    }, 'sound');
+    iconButton(this, HEADER.retry.x, HEADER.retry.y, 'retry', () => this.restart(), 'retry');
 
-    // Static board: belt ring and canvas paper.
-    const board = this.add.graphics();
-    board.fillStyle(THEME.belt, 1);
-    board.fillRoundedRect(layout.belt.x, layout.belt.y, layout.belt.w, layout.belt.h, THEME.radius.panel);
-    board.lineStyle(2, THEME.beltDark, 1);
-    layout.lanes.forEach((p, i) => {
-      // Belt tread marks, one per lane.
-      const horizontal = i < this.level.width || (i >= this.level.width + this.level.height && i < 2 * this.level.width + this.level.height);
-      if (horizontal) board.lineBetween(p.x - layout.cell / 2, p.y - 20, p.x - layout.cell / 2, p.y + 20);
-      else board.lineBetween(p.x - 20, p.y - layout.cell / 2, p.x + 20, p.y - layout.cell / 2);
-    });
-    board.fillStyle(THEME.paper, 1);
-    board.fillRoundedRect(layout.canvas.x - 8, layout.canvas.y - 8, layout.canvas.w + 16, layout.canvas.h + 16, THEME.radius.chip);
+    this.createNameCard();
+    this.say(levelHint(this.level.id));
 
-    label(this, VIEW.width / 2, layout.slots[0]!.y - 20, t('level.waiting'), THEME.type.xs, THEME.subCss);
-    // Belt load on the same row, at the left, under the belt entry: a strip of belt and one bucket outline per place
-    // (#288, instead of "BELT 0/2"), drawn with the buckets.
-    const columnFrames = this.add.graphics();
-    columnFrames.fillStyle(THEME.belt, 0.35);
-    for (const c of layout.columns) columnFrames.fillRoundedRect(c.x, c.y - 6, c.w, 3 * layout.columnStep + 20, THEME.radius.jar);
     this.slotFrames = this.add.graphics();
     this.drawSlotFrames();
 
@@ -317,8 +342,8 @@ export class PlayScene extends Phaser.Scene {
     const first = shown[0]!;
     const fact = shown.map((c) => (c.kind === 'belt' || c.kind === 'slots' || c.kind === 'columns' ? t(`change.${c.kind}.fact` as const, { n: c.to }) : t(`change.${c.kind}.label` as const))).join(' · ');
     const why = shown.length > 1 ? t('change.limits.why') : t(`change.${first.kind}.why` as const);
-    // #229: under the subtitle line, which holds the level name or the hint, so it covers neither title nor name.
-    const top = Math.ceil(this.subtitle.y + this.subtitle.height) + BANNER_GAP;
+    // #229: under the header and over the lamp, so it covers neither the level's name nor the picture.
+    const top = HEADER_BOTTOM + BANNER_GAP;
     const pad = THEME.space.xs;
     const x = THEME.space.md;
     const w = VIEW.width - 2 * x;
@@ -356,17 +381,17 @@ export class PlayScene extends Phaser.Scene {
     this.hintMove = move;
     const target = move.from === 'column' ? this.layout.columns[move.index]! : this.layout.slots[move.index]!;
     const pad = 10;
-    const boxH = move.from === 'column' ? 3 * this.layout.columnStep + 30 : target.h + 2 * pad;
+    const boxH = move.from === 'column' ? this.layout.tabsY - target.y + 2 * pad : target.h + 2 * pad;
     const g = this.add.graphics();
     g.lineStyle(6, THEME.white, 1);
     g.strokeRoundedRect(target.x - pad, target.y - pad, target.w + 2 * pad, boxH, THEME.radius.jar);
     g.lineStyle(2, THEME.ink, 1);
     g.strokeRoundedRect(target.x - pad - 4, target.y - pad - 4, target.w + 2 * pad + 8, boxH + 8, THEME.radius.jar);
     const below = target.y - pad + boxH;
-    const hand = label(this, target.x + target.w / 2, Math.min(below + 60, viewHeight(this) - 90), '👆', 72);
+    const hand = label(this, target.x + target.w / 2, Math.min(below + 60, viewHeight(this) - 90), '👆', 72).setPadding(0, 0, 0, 12);
     if (!this.reducedMotion) this.tweens.add({ targets: hand, y: hand.y + 24, duration: 450, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     this.hintLayer = this.add.container(0, 0, [g, hand]).setDepth(8);
-    this.subtitle.setText(t('hint.ready')).setColor(THEME.inkCss).setFontSize(THEME.type.xs);
+    this.say(t('hint.ready'));
   }
 
   /** A resize may rebuild the level only before the first move and with no panel open. */
@@ -417,6 +442,7 @@ export class PlayScene extends Phaser.Scene {
       this.hintLayer = null;
     }
     if (this.guide) this.updateGuide();
+    else this.say(null);
     this.publish();
   }
 
@@ -467,8 +493,8 @@ export class PlayScene extends Phaser.Scene {
     this.guideLayer?.destroy();
     this.guideLayer = null;
     const text = GUIDE_TEXT;
-    // The text always sits on the subtitle line under the title: free space, away from the slots and the highlighted column.
-    this.subtitle.setText(t(text[next])).setColor(THEME.inkCss).setFontSize(THEME.type.xs);
+    // The text takes the name card's place, under the picture: away from the slots and the highlighted column.
+    this.say(t(text[next]));
     if (next === 'free') {
       this.guide = null;
       markTip('guide');
@@ -489,14 +515,14 @@ export class PlayScene extends Phaser.Scene {
     g.fillRect(0, top, VIEW.width, target.y - pad - top);
     g.fillRect(0, target.y - pad, target.x - pad, bottom - target.y + pad);
     g.fillRect(target.x + target.w + pad, target.y - pad, VIEW.width - target.x - target.w - pad, bottom - target.y + pad);
-    const boxH = 3 * this.layout.columnStep + 30;
+    const boxH = this.layout.tabsY - target.y + 2 * pad;
     g.fillRect(target.x - pad, target.y - pad + boxH, target.w + 2 * pad, bottom - target.y + pad - boxH);
     g.lineStyle(6, THEME.white, 1);
     g.strokeRoundedRect(target.x - pad, target.y - pad, target.w + 2 * pad, boxH, THEME.radius.jar);
     // The hand sits below the highlighted column: above it are the waiting slots, and over it it would hide the second bucket.
     const below = target.y - pad + boxH;
     // Never lower than the screen allows: the hand is 72 high and bobs 24 down.
-    const hand = label(this, target.x + target.w / 2, Math.min(below + 60, viewHeight(this) - 90), '👆', 72);
+    const hand = label(this, target.x + target.w / 2, Math.min(below + 60, viewHeight(this) - 90), '👆', 72).setPadding(0, 0, 0, 12);
     this.tweens.add({ targets: hand, y: hand.y + 24, duration: 450, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     this.guideLayer = this.add.container(0, 0, [g, hand]).setDepth(8);
     this.publish();
@@ -579,9 +605,10 @@ export class PlayScene extends Phaser.Scene {
     if (this.legend || this.tip || tipSeen(id) || this.gs.status !== 'playing') return;
     // The card is drawn in its own coordinates (top = 0), sized to its content, then docked just below the belt so the
     // belt and the slots it talks about stay in view (#177).
-    const w = 600;
+    // On a short screen the picture leaves less room under it (#310): the card is wider, and its content sits closer to the top.
+    const w = this.layout.tall ? 600 : VIEW.width - 2 * THEME.space.sm;
     const x0 = (VIEW.width - w) / 2;
-    const y0 = 0;
+    const y0 = this.layout.tall ? 0 : -THEME.space.md;
     const shade = screenBackground(this, THEME.ink, 0.45).setInteractive();
     const bg = this.add.graphics();
     const g = this.add.graphics();
@@ -671,15 +698,15 @@ export class PlayScene extends Phaser.Scene {
       inner.add(label(this, cx - 20, y, '✕', THEME.type.md, THEME.inkCss));
       cellAt(g, cx + 70, y, 48, ex.behind, 0);
     }
-    const bodyY = id === 'mixing' ? y0 + 280 : id === 'leftover' ? y0 + 250 : y0 + 290;
+    const bodyY = (id === 'mixing' ? y0 + 280 : id === 'leftover' ? y0 + 250 : y0 + 290) - (this.layout.tall ? 0 : THEME.space.xs);
     const text = label(this, VIEW.width / 2, bodyY, t(`tip.${id}.body` as const, { n: this.level.beltCapacity }), THEME.type.sm, THEME.subCss, false)
       .setWordWrapWidth(w - 60).setOrigin(0.5, 0);
     inner.add(text);
     // Height fitted to the text: no empty band between the body and the button (P3 of #174).
-    const pad = THEME.space.md;
+    const pad = this.layout.tall ? THEME.space.md : THEME.space.sm;
     const h = Math.ceil(text.y + text.height) + pad + 80 + pad;
     bg.fillStyle(THEME.bg, 1);
-    bg.fillRoundedRect(x0, y0, w, h, THEME.radius.panel);
+    bg.fillRoundedRect(x0, 0, w, h, THEME.radius.panel);
     const okY = h - pad - 40;
     const belt = this.layout.belt;
     // Docked under the belt; on short screens the card shrinks a little first, and rises over the belt only as a last
@@ -694,8 +721,8 @@ export class PlayScene extends Phaser.Scene {
     // #286: the button keeps a full-size touch target however much the card shrank, and the band around it (from just
     // above the last text line to the card's foot) answers too, at once like the button. The rest of the card still
     // swallows taps: on a short phone it lies over the columns, and a launch tap must not close it unread.
-    const band = tipOkBand(text.y + text.height, h, pad);
-    const foot = this.add.zone(x0, y0 + band.y, w, band.h).setOrigin(0);
+    const band = tipOkBand(text.y + text.height, h, THEME.space.md);
+    const foot = this.add.zone(x0, band.y, w, band.h).setOrigin(0);
     onTap(this, foot, dismiss);
     inner.add(foot);
     inner.add(button(this, VIEW.width / 2, okY, 300, 80, t('tip.gotIt'), dismiss, { name: 'tip-ok', minTouch: tipMinTouch(scale) }));
@@ -863,11 +890,11 @@ export class PlayScene extends Phaser.Scene {
 
   private drawSlotFrames(): void {
     this.slotFrames.clear();
-    for (const s of this.layout.slots) drawWell(this.slotFrames, s.x + s.w / 2, s.y + s.h / 2, s.w, 0.25);
+    drawTray(this.slotFrames, this.layout);
   }
 
   /** Pooled text. Phaser re-rasterises and re-uploads a text on every setText/setFontSize/setColor, so only changes are applied. */
-  private text(x: number, y: number, value: string, size: number, color = '#ffffff'): void {
+  private text(x: number, y: number, value: string, size: number, color = '#ffffff', originX = 0.5): Phaser.GameObjects.Text {
     let t = this.texts[this.textIndex];
     if (!t) {
       t = this.add.text(0, 0, '', textStyle(this, 'head', THEME.type.xs, color)).setOrigin(0.5).setDepth(5);
@@ -875,11 +902,12 @@ export class PlayScene extends Phaser.Scene {
     }
     this.textIndex += 1;
     const shown = this.textState.get(t);
-    t.setVisible(true).setPosition(x, y);
+    t.setVisible(true).setOrigin(originX, 0.5).setPosition(x, y);
     if (shown?.value !== value) t.setText(value);
     if (shown?.size !== size) t.setFontSize(size);
     if (shown?.color !== color) t.setColor(color);
     this.textState.set(t, { value, size, color });
+    return t;
   }
 
   /** A bucket on the board (#309): a tin seen from above with its shots left; `extra` tells its state. */
@@ -926,45 +954,46 @@ export class PlayScene extends Phaser.Scene {
     this.emptied = this.emptied.filter((e) => this.time.now - e.at < EMPTY_MS);
     for (const e of this.emptied) {
       const p = beltPoint(layout, e.lane);
-      this.tin(p.x, p.y, BELT_TIN, e.shooter);
+      this.tin(p.x, p.y, layout.tins.belt, e.shooter);
     }
     // Drawn from the last in line, so the next one to board is on top.
     [...gs.pending].reverse().forEach((s, k) => {
       const i = gs.pending.length - 1 - k;
-      this.tin(layout.entry.x - i * 10, layout.entry.y + i * 6, BELT_TIN, s);
+      this.tin(layout.entry.x, layout.entry.y + i * 12, layout.tins.belt, s);
     });
     for (const s of gs.belt) {
       const p = beltPoint(layout, s.pos - 1 + alpha);
-      this.tin(p.x, p.y, BELT_TIN, s);
+      this.tin(p.x, p.y, layout.tins.belt, s);
     }
-    // The one that found no place (#309): beside the full row of slots, with a red ring.
-    const lastSlot = layout.slots[layout.slots.length - 1]!;
-    const beside = Math.min(lastSlot.x + 1.5 * lastSlot.w + 24, VIEW.width - 0.6 * SLOT_TIN);
-    [...gs.jammed].reverse().forEach((s) => this.tin(beside, lastSlot.y + lastSlot.h / 2, SLOT_TIN, s, { mark: 'stuck' }));
+    // The one that found no place (#309): beside the full tray, with a red ring, where the belt load is written.
+    const trayRight = layout.tray.x + layout.tray.w;
+    const side = VIEW.width - trayRight;
+    const stuckTin = Math.min(layout.tins.slot, side - 40);
+    [...gs.jammed].reverse().forEach((s) => this.tin(trayRight + side / 2, layout.tray.y + layout.tray.h / 2, stuckTin, s, { mark: 'stuck' }));
     const since = this.refused ? this.time.now - this.refused.at : Infinity;
     const flashing = since < REFUSE_MS;
     // Decaying side-to-side shake of whatever was tapped.
     const shake = flashing ? Math.sin(since / 25) * 8 * (1 - since / REFUSE_MS) : 0;
     this.drawKeyThreads();
-    this.drawBeltLoad(flashing && !!this.refused?.belt);
+    this.drawCounts(flashing && !!this.refused?.belt);
     this.drawBlockers();
     gs.slots.forEach((s, i) => {
       const r = layout.slots[i];
       const dx = this.refused?.slot === i ? shake : 0;
-      if (s && r) this.tin(r.x + r.w / 2 + dx, r.y + r.h / 2, SLOT_TIN, s);
+      if (s && r) this.tin(r.x + r.w / 2 + dx, r.y + r.h / 2, layout.tins.slot, s);
     });
     gs.queues.forEach((queue, c) => {
       const r = layout.columns[c]!;
       const dx = this.refused?.column === c ? shake : 0;
-      queue.slice(0, COLUMN_SHOWN).forEach((s, k) => {
+      queue.slice(0, layout.shown).forEach((s, k) => {
         const face = this.columnFace(s, k);
-        this.tin(r.x + r.w / 2 + dx, r.y + layout.jar / 2 + 6 + k * layout.columnStep, k === 0 ? FRONT_TIN : QUEUED_TIN, s, face);
+        this.tin(r.x + r.w / 2 + dx, layout.queueY[k]!, k === 0 ? layout.tins.front : layout.tins.queued, s, face);
       });
-      // One tab per bucket hidden behind the three shown (#288, instead of "+N"): counted, not read.
-      const top = r.y + COLUMN_SHOWN * layout.columnStep - 2;
-      for (const tab of queueTabs(queue.length - COLUMN_SHOWN)) {
+      // One tab per bucket hidden behind the ones shown (#288, instead of "+N"): counted, not read.
+      const top = layout.tabsY;
+      for (const tab of queueTabs(queue.length - layout.shown)) {
         const g = this.dynamic;
-        g.fillStyle(THEME.beltDark, 1);
+        g.fillStyle(THEME.paper, 1);
         g.fillRoundedRect(r.x + r.w / 2 + tab.x + dx, top + tab.y, tab.w, tab.h, tab.h / 2);
         g.lineStyle(2, THEME.subColor, 1);
         g.strokeRoundedRect(r.x + r.w / 2 + tab.x + dx, top + tab.y, tab.w, tab.h, tab.h / 2);
@@ -993,14 +1022,14 @@ export class PlayScene extends Phaser.Scene {
       return;
     }
     const g = this.dynamic;
-    const buckets: { s: Shooter; x: number; y: number; size: number; slot: boolean }[] = [];
+    const buckets: { s: Shooter; x: number; y: number; size: number }[] = [];
     gs.queues.forEach((q, c) => {
       const r = layout.columns[c]!;
-      if (q[0]) buckets.push({ s: q[0], x: r.x + r.w / 2, y: r.y + layout.jar / 2 + 6, size: FRONT_TIN, slot: false });
+      if (q[0]) buckets.push({ s: q[0], x: r.x + r.w / 2, y: layout.queueY[0]!, size: layout.tins.front });
     });
     gs.slots.forEach((s, i) => {
       const r = layout.slots[i];
-      if (s && r) buckets.push({ s, x: r.x + r.w / 2, y: r.y + r.h / 2, size: SLOT_TIN, slot: true });
+      if (s && r) buckets.push({ s, x: r.x + r.w / 2, y: r.y + r.h / 2, size: layout.tins.slot });
     });
     const free = freeSlots(gs);
     const shown: LeftoverForecast[] = [];
@@ -1016,7 +1045,7 @@ export class PlayScene extends Phaser.Scene {
       if (!hint) continue;
       shown.push(f);
       this.hintLabels.push(hint.label);
-      this.tinTexts([drawDropOnTin(g, b.x, b.y, b.size, hint.leftover, DROP_H, b.slot ? SLOT_DROP_LIFT : undefined)]);
+      this.tinTexts([drawDropOnTin(g, b.x, b.y, b.size, hint.leftover, dropHeight(b.size))]);
     }
     this.urgent = urgentMark(gs, shown);
     this.drawUrgent(this.urgent);
@@ -1029,13 +1058,10 @@ export class PlayScene extends Phaser.Scene {
     const g = this.dynamic;
     const alpha = pulseAlpha(this.time.now, this.reducedMotion);
     if (mark.kind === 'full') {
-      // Round the whole row, never round a tin: a red ring on a tin means it does not fit (#309).
-      const { slots } = this.layout;
-      const first = slots[0]!;
-      const last = slots[slots.length - 1]!;
-      const pad = 9;
-      g.lineStyle(5, THEME.alert, alpha);
-      g.strokeRoundedRect(first.x - pad, first.y - pad, last.x + last.w - first.x + 2 * pad, first.h + 2 * pad, first.h / 2 + pad);
+      // Round the whole tray, never round a tin: a red ring on a tin means it does not fit (#309).
+      const { tray } = this.layout;
+      g.lineStyle(6, THEME.alert, alpha);
+      g.strokeRoundedRect(tray.x, tray.y, tray.w, tray.h, tray.h / 2);
     } else {
       const r = this.layout.slots[mark.index]!;
       strokeRing(g, r.x + r.w / 2, r.y + r.h / 2, r.w / 2 + 2, 5, THEME.alert, alpha);
@@ -1043,7 +1069,7 @@ export class PlayScene extends Phaser.Scene {
     }
   }
 
-  /** The way out the core suggests while a "!" shows, or null (the guide of level 1 keeps the subtitle line). */
+  /** The way out the core suggests while a "!" shows, or null (the guide of level 1 keeps its place). */
   private currentEscape(ids: string): JamEscape | null {
     const { gs } = this;
     if (this.guide !== null || gs.status !== 'playing') return null;
@@ -1053,30 +1079,23 @@ export class PlayScene extends Phaser.Scene {
   }
 
   /**
-   * #182: while a "!" shows, the subtitle line under the title says how to get out of the jam it warns about, and a
-   * gold and ink double ring marks the bucket to launch first when one would not come back. The subtitle gets its text back after.
+   * #182: while a "!" shows, a message in place of the name card says how to get out of the jam it warns about, and a
+   * gold and ink double ring marks the bucket to launch first when one would not come back. The card comes back after.
    */
   private drawEscape(ids: string | null): void {
     const e = this.gs.status === 'playing' && ids !== null ? this.currentEscape(ids) : null;
-    if (e) {
-      if (!this.subtitleBefore) {
-        const s = this.subtitle;
-        this.subtitleBefore = { text: s.text, size: Number.parseInt(String(s.style.fontSize), 10), color: String(s.style.color) };
-      }
-      const line = t(escapeKey(e));
-      if (this.subtitle.text !== line) this.subtitle.setText(line).setColor(THEME.inkCss).setFontSize(THEME.type.xs);
-    } else if (this.subtitleBefore) {
-      const b = this.subtitleBefore;
-      this.subtitle.setText(b.text).setColor(b.color).setFontSize(b.size);
-      this.subtitleBefore = null;
+    const line = e ? t(escapeKey(e)) : null;
+    if (line !== this.escapeText) {
+      this.escapeText = line;
+      this.showMessage();
     }
     if (e?.kind !== 'empty') return;
     const { layout } = this;
     const r = e.from === 'slot' ? layout.slots[e.index] : layout.columns[e.index];
     if (!r) return;
-    const size = e.from === 'slot' ? SLOT_TIN : FRONT_TIN;
+    const size = e.from === 'slot' ? layout.tins.slot : layout.tins.front;
     const x = r.x + r.w / 2;
-    const y = e.from === 'slot' ? r.y + r.h / 2 : r.y + layout.jar / 2 + 6;
+    const y = e.from === 'slot' ? r.y + r.h / 2 : layout.queueY[0]!;
     drawMark(this.dynamic, 'suggested', x, y, size);
   }
 
@@ -1134,34 +1153,31 @@ export class PlayScene extends Phaser.Scene {
   }
 
   /**
-   * The belt load as a picture (#288): a strip of belt, then one bucket outline per place, filled when taken; darker
-   * and a little larger when the belt is full or has just refused a tap.
+   * How many buckets wait and how many ride, beside the tray (#310). The belt's count turns to paper on ink when the belt
+   * has just refused a tap; it leaves its place to the tin that did not fit.
    */
-  private drawBeltLoad(flashing: boolean): void {
+  private drawCounts(flashing: boolean): void {
+    const { tray, slots } = this.layout;
     const { used, capacity } = beltLoad(this.gs);
-    const full = used >= capacity;
-    const strong = full || flashing;
-    const grow = flashing ? 3 : 0;
-    const m = beltLoadMarks(THEME.space.md, this.layout.slots[0]!.y - 20, used, capacity);
-    const g = this.dynamic;
-    g.fillStyle(THEME.belt, 1);
-    g.fillRoundedRect(m.belt.x, m.belt.y, m.belt.w, m.belt.h, m.belt.h / 2);
-    g.lineStyle(2, THEME.beltDark, 1);
-    for (let k = 1; k < 5; k++) g.lineBetween(m.belt.x + (k * m.belt.w) / 5, m.belt.y + 3, m.belt.x + (k * m.belt.w) / 5, m.belt.y + m.belt.h - 3);
-    g.lineStyle(2, THEME.ink, strong ? 1 : 0.6);
-    g.strokeRoundedRect(m.belt.x, m.belt.y, m.belt.w, m.belt.h, m.belt.h / 2);
-    for (const p of m.places) {
-      const x = p.x - grow / 2;
-      const y = p.y - grow / 2;
-      const w = p.w + grow;
-      if (p.taken) {
-        g.fillStyle(THEME.ink, full ? 1 : 0.6);
-        g.fillCircle(x + w / 2, y + w / 2, w / 2);
-      } else {
-        drawDashed(g, circlePoints(x + w / 2, y + w / 2, w / 2), 5, 4, THEME.ink, 2, strong ? 0.9 : 0.5, 0, true);
-      }
+    const cy = tray.y + tray.h / 2;
+    const gap = 14;
+    const count = (n: number, total: number) => t('play.count', { n, total });
+    const rows = (x: number, align: 0 | 1, title: string, value: string, invert = false): Phaser.GameObjects.Text[] => [
+      this.text(x, cy - 16, title, THEME.type.xs, invert ? THEME.paperCss : THEME.inkCss, align),
+      this.text(x, cy + 16, value, THEME.type.xs, invert ? THEME.paperCss : THEME.tableTextCss, align),
+    ];
+    rows(tray.x - gap, 1, t('play.waiting'), count(this.gs.slots.filter(Boolean).length, slots.length));
+    if (this.gs.jammed.length > 0) {
+      this.beltMarks = null;
+      return;
     }
-    this.beltMarks = { x: m.belt.x, y: m.places[0]?.y ?? m.belt.y, w: m.right - m.belt.x, h: Math.max(m.belt.h, m.places[0]?.h ?? 0) };
+    const x = tray.x + tray.w + gap;
+    const lines = rows(x, 0, t('play.belt'), count(used, capacity), flashing);
+    const w = Math.max(...lines.map((l) => l.width));
+    this.beltMarks = { x, y: cy - 32, w, h: 64 };
+    if (!flashing) return;
+    this.dynamic.fillStyle(THEME.ink, 1);
+    this.dynamic.fillRoundedRect(x - 8, cy - 36, w + 16, 72, THEME.radius.chip);
   }
 
   /**
@@ -1480,7 +1496,7 @@ export class PlayScene extends Phaser.Scene {
     if (stuck) {
       const g = this.add.graphics();
       c.add(g);
-      tinAt(this, g, (o) => c.add(o), { x: 150, y: top + 64, size: SLOT_TIN, color: stuck.color, ammo: stuck.ammo, start: stuck.start, skin: getProgress().skin, mark: 'stuck' });
+      tinAt(this, g, (o) => c.add(o), { x: 150, y: top + 64, size: PANEL_TIN, color: stuck.color, ammo: stuck.ammo, start: stuck.start, skin: getProgress().skin, mark: 'stuck' });
     }
     c.add(label(this, VIEW.width / 2, top + 146, t('jam.body'), THEME.type.sm, THEME.subCss, false));
     c.add(label(this, VIEW.width / 2, top + 196, n === 1 ? t('jam.missingOne') : t('jam.missing', { n }), THEME.type.sm, THEME.inkCss, true));
@@ -1592,11 +1608,11 @@ export class PlayScene extends Phaser.Scene {
       skin: getProgress().skin,
       beltBusy: gs.belt.length + gs.pending.length > 0,
       belt: beltLoad(gs),
-      // The belt-load picture (#288) and the key threads drawn (#288).
+      // Where the belt load is written (#310) and the key threads drawn (#288).
       beltMarks: this.beltMarks,
       keyThreads: this.threads,
-      // Tabs under each column (#288): one per bucket hidden behind the three shown.
-      tabs: gs.queues.map((q) => queueTabs(q.length - COLUMN_SHOWN).length),
+      // Tabs under each column (#288): one per bucket hidden behind the ones shown.
+      tabs: gs.queues.map((q) => queueTabs(q.length - this.layout.shown).length),
       // #77: the difficulty-change banner while it is open (what it says, the kinds it covers, its box), else null.
       banner: this.banner && { fact: this.banner.fact, why: this.banner.why, kinds: this.banner.changes.map((c) => c.kind), y: this.banner.y, h: this.banner.h },
       refusals: this.refusals,
@@ -1624,13 +1640,14 @@ export class PlayScene extends Phaser.Scene {
       // The pulsing jam sign (#293): the last free slot, or the whole row.
       urgent: this.urgent,
       // The way out shown under the title while a "!" shows (#182), or null.
-      escape: this.escape?.e && this.subtitleBefore ? { ...this.escape.e, key: escapeKey(this.escape.e) } : null,
+      escape: this.escape?.e && this.escapeText !== null ? { ...this.escape.e, key: escapeKey(this.escape.e) } : null,
       // Solved on demand (only the guide and tests read it), not at every level start.
       get solution() {
         return solutionOf();
       },
       tick: gs.tick,
-      subtitle: this.subtitle.text,
+      // The message in sight, or the level's name with its mark while the name card shows.
+      subtitle: this.escapeText ?? this.message ?? this.subtitleText(),
       guideText: this.guide ? t(GUIDE_TEXT[this.guide]) : null,
       jamButtons: jam && {
         continue: jam.continue === null ? null : { x: VIEW.width / 2, y: jam.top + jam.continue },
@@ -1648,7 +1665,8 @@ export class PlayScene extends Phaser.Scene {
       hintShown: this.hintLayer !== null,
       tip: this.tip?.id ?? null,
       // The legend sheet (#293, #288): where its button is, and while open the rows shown and where its ✕ is.
-      legendButton: LEGEND_BUTTON,
+      legendButton: HEADER.legend,
+      header: HEADER,
       legend: this.legend ? { rows: this.legend.rows, others: this.legend.others, close: this.legend.close } : null,
       moves: this.moves,
       tipButton: { x: VIEW.width / 2, y: this.tipOkY },

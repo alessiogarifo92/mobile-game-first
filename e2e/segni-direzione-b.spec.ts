@@ -89,7 +89,7 @@ for (const size of [{ width: 360, height: 640 }, { width: 412, height: 915 }]) {
         expect(await mix<number>(page, 'keyThreads')).toBe(0);
       });
 
-      test(`#288: tabs count the hidden buckets, and the belt load is a picture, not "BELT 0/2" (${tag})`, async ({ page }) => {
+      test(`#288: tabs count the hidden buckets, and the belt load is not "BELT 0/2" (${tag})`, async ({ page }) => {
         test.setTimeout(120_000);
         // Level 40: one column holds 7 buckets (4 behind the three shown), and the belt takes 2.
         await start(page, language, 40);

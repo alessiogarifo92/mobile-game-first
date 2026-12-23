@@ -178,21 +178,3 @@ export function queueTabs(hidden: number, w = 72, h = 8, pitch = 12, gap = 8): {
     return { x: col === 0 ? -w / 2 : gap / 2, y: row * pitch, w: half, h };
   });
 }
-
-/**
- * The belt load as a picture (#288, instead of "BELT 0/2"): a strip of belt, then one bucket outline per place on the
- * belt, solid when taken. Rects start at x and are centred on y; `used` beyond the capacity is clamped.
- */
-export function beltLoadMarks(x: number, y: number, used: number, capacity: number, size = 30, gap = 8, beltW = 52): {
-  belt: { x: number; y: number; w: number; h: number };
-  places: { x: number; y: number; w: number; h: number; taken: boolean }[];
-  right: number;
-} {
-  const belt = { x, y: y - 9, w: beltW, h: 18 };
-  const cap = Math.max(0, Math.floor(capacity));
-  const taken = Math.max(0, Math.min(cap, Math.floor(used)));
-  const x0 = x + beltW + 12;
-  const places = Array.from({ length: cap }, (_, i) => ({ x: x0 + i * (size + gap), y: y - size / 2, w: size, h: size, taken: i < taken }));
-  const right = cap > 0 ? x0 + cap * (size + gap) - gap : x + beltW;
-  return { belt, places, right };
-}

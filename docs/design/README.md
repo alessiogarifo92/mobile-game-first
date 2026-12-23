@@ -44,7 +44,7 @@ Direction approved by the user on the [Gallery mockup](https://claude.ai/artifac
 |---|---|---|---|
 | ![Play](gallery/01-play.png) | ![Map](gallery/02-map.png) | ![Win](gallery/03-win.png) | ![Jam](gallery/04-jam.png) |
 
-The steps are separate tickets. #308 lays the base: tokens, fonts, sharp drawing and cells. The wall and tin colours are tokens already, and the screens that use them come with the next tickets.
+The steps are separate tickets. #308 lays the base: tokens, fonts, sharp drawing and cells; #309 the tins; #310 the play screen. The other screens come with the next tickets.
 
 ### Cells
 Drawn by `drawCell` (`src/game/ui.ts`); which signs, where and how large is decided in `src/core/cellSigns.ts`.
@@ -66,7 +66,8 @@ Buckets are round paint tins seen from above, drawn by `drawTin` (`src/game/tin.
 | Rim | steel, or the unlocked bucket style. A style draws on the rim only, never on the ring or the label |
 | Ring | the paint left, as a share of the tin's first load; it shortens clockwise from the top, and the last shot is still a visible dot |
 | Label | white, dark number, small sign of the colour (●, ▲, ■). Tins under 82 units (queue, slots, belt) put the sign above the number, so both stay readable |
-| Empty | grey ring and "0", for a moment before the tin goes |
+| Empty part of the ring | near-black steel `#2F323B` (`steelDark`), so the paint left stands off it: blue 3.7:1, red 3.1:1, yellow 7.3:1. The lighter grey of #309 reached 1.1, 1.3 and 1.8 |
+| Empty | the whole ring in that dark steel and "0", for a moment before the tin goes |
 | Will come back | white drop, ink edge, with the paint that comes back. White, so it is never read as paint in the tin |
 | Covered | brown lid ring and "?"; the colour does not show anywhere |
 | Queued | smaller, never faded |
@@ -75,6 +76,24 @@ Buckets are round paint tins seen from above, drawn by `drawTin` (`src/game/tin.
 | Slots | round wells. Last free slot at risk: red ring with a dashed drop. Whole row at risk: one red outline around the row |
 
 There are no locked buckets in the game, so the mockup's padlock has no tin state.
+
+### Play screen
+Geometry in `computeLayout` (`src/core/layout.ts`), still parts in `src/game/playArt.ts`, icons in `src/game/icons.ts`. The picture hangs on the wall under a lamp; the work table is anchored to the bottom edge, near the thumb.
+
+| Part | Look |
+|---|---|
+| Header | four round buttons with drawn icons, 44 px on a 360 px phone: back, colour guide, sound, restart |
+| Frame | ink with a gold mat. The tins ride on it, half over the frame and half outside, and never cover a pixel. Gold chevrons tell the way round |
+| Tray | paper tray with a dashed well per waiting slot. Beside it, in words: how many wait and how many are on the belt. The belt count turns to paper on ink when the belt refuses a tap |
+| Messages | paper text on an ink strip: level hint, guide, way out of a jam |
+| Tabs | one paper tab per bucket that is not shown |
+
+| Screen | Name | Rows of buckets | Messages |
+|---|---|---|---|
+| Tall (1420 units or more: 360x800, 412x915) | card under the picture | front and two queued | in place of the card |
+| Short (360x640, 412x800) | in the header | front and one queued | strip just above the table |
+
+The short layout was approved on its own mockup: [short screens](310-play/short.png) (`node scripts/design/310-render.mjs`). The distance at which two buckets board the belt is a rule of the game, so it does not follow the new sizes (`boardGap`).
 
 ### Sharp drawing
 The canvas has as many pixels as the phone really shows, up to 1440 across (`canvasSize` in `src/core/screen.ts`). Scenes keep working in the same 720-wide units: `openView` zooms the camera, and no scene deals with real pixels.

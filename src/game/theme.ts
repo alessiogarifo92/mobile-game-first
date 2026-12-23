@@ -6,6 +6,12 @@ export const THEME = {
   bgCss: '#FFF6E9',
   /** Gallery wall (#308), behind the picture. */
   wall: 0xefe3d0,
+  /** Shadows on the wall, under the frame and along the table; the lit edge of the table (#310). */
+  wallShadow: 0xa8987b,
+  tableEdge: 0xf0e9dd,
+  /** The paper tray of the waiting slots and its empty places (#310). */
+  tray: 0xf4eee4,
+  trayWell: 0xe3d8c5,
   paper: 0xfffdf8,
   emptyPixel: 0xf1e7d8,
   belt: 0xd9cbb4,
@@ -17,6 +23,9 @@ export const THEME = {
   ink: 0x2b2d42,
   inkCss: '#2B2D42',
   subCss: '#66637A',
+  paperCss: '#FFFDF8',
+  /** Small text on the table (#310): 6:1 on it, where `subCss` only reaches 3.6:1. */
+  tableTextCss: '#4D4A5E',
   /** The same grey as a number, for shapes: the rim of the queue tabs (#288). */
   subColor: 0x66637a,
   white: 0xffffff,
@@ -30,9 +39,12 @@ export const THEME = {
   stoneDark: 0x5f626b,
   /** Tin steel (#308): the body of the paint cans. */
   steel: 0xe9ebee,
-  /** Inside of a tin (#309): the wall under the rim, and the bare metal where the paint has run out. */
+  /**
+   * Inside of a tin (#309): the wall under the rim, and the empty part of the ring, where the paint has run out. That one is
+   * dark so the paint left stands off it (#310): blue 3.7:1, red 3.1:1, yellow 7.3:1.
+   */
   steelMid: 0xb9bdc5,
-  steelDark: 0x8d929c,
+  steelDark: 0x2f323b,
   /** The same wall and reflection on a covered tin, warm like its lid (`hidden`). */
   lidMid: 0x8e8574,
   lidLight: 0xbab5aa,

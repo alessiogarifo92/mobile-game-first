@@ -44,7 +44,8 @@ describe('layout', () => {
 
   it('keeps big levels within the board', () => {
     const big = computeLayout(12, 12, 4, 4);
-    expect(big.cell * 12).toBeLessThanOrEqual(600 - 2 * big.beltThickness);
+    expect(big.belt.w).toBeLessThanOrEqual(VIEW.width);
+    expect(big.belt.y + big.belt.h).toBeLessThan(big.tableY);
     expect(big.columns[0]!.x).toBeGreaterThanOrEqual(0);
   });
 });

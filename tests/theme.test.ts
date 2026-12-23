@@ -2,6 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { BLUE, ORANGE, RED, YELLOW } from '../src/core/colors';
 import { PAINT, THEME, TINT, YELLOW_DONE_SIGN, blend, contrast, luminance } from '../src/game/theme';
 
+describe('the empty part of a tin\'s paint ring (#310)', () => {
+  it.each([['red', RED], ['blue', BLUE], ['yellow', YELLOW]])('stands off %s paint at 3:1 at least', (_, color) => {
+    expect(contrast(THEME.steelDark, PAINT[color]!)).toBeGreaterThanOrEqual(3);
+  });
+});
+
 describe('contrast helpers', () => {
   it('match the WCAG reference values', () => {
     expect(luminance(0xffffff)).toBeCloseTo(1);
