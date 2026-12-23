@@ -16,17 +16,22 @@ export function drawChangeIcon(g: G, kind: ChangeKind, cx: number, cy: number, s
     if (fill !== null) g.fillStyle(fill, 1).fillRoundedRect(x, y, w, h, radius);
     g.strokeRoundedRect(x, y, w, h, radius);
   };
+  // A bucket seen from above (#309); too small here for its ring and label.
+  const tin = (x: number, y: number, radius: number, fill: number) => {
+    g.fillStyle(fill, 1).fillCircle(x, y, radius);
+    g.strokeCircle(x, y, radius);
+  };
   if (kind === 'belt') {
     // The belt ring with a few buckets on it.
     box(cx - r, cy - r, s, s, THEME.belt, THEME.radius.jar);
     box(cx - r * 0.45, cy - r * 0.45, r * 0.9, r * 0.9, THEME.paper);
     [[-0.78, -0.78, RED], [0.22, -0.78, YELLOW], [-0.78, 0.22, BLUE]].forEach(([dx, dy, c]) => {
-      g.fillStyle(PAINT[c as number]!, 1).fillRoundedRect(cx + (dx as number) * r, cy + (dy as number) * r, r * 0.56, r * 0.56, 3);
+      g.fillStyle(PAINT[c as number]!, 1).fillCircle(cx + (dx as number) * r + r * 0.28, cy + (dy as number) * r + r * 0.28, r * 0.28);
     });
   } else if (kind === 'slots') {
     // Two waiting slots: one holds a bucket, one is empty.
-    box(cx - r, cy - r * 0.5, r * 0.9, r, THEME.paper);
-    box(cx + r * 0.1, cy - r * 0.5, r * 0.9, r, PAINT[YELLOW]!);
+    tin(cx - r * 0.54, cy, r * 0.46, THEME.paper);
+    tin(cx + r * 0.54, cy, r * 0.46, PAINT[YELLOW]!);
   } else if (kind === 'canvas') {
     // A grid of pixels.
     const c = s / 3;
@@ -37,12 +42,12 @@ export function drawChangeIcon(g: G, kind: ChangeKind, cx: number, cy: number, s
     [0, 1, 2].forEach((i) => {
       const x = cx - r + i * (w + (s - 3 * w) / 2);
       box(x, cy - r, w, s, THEME.belt, 4);
-      g.fillStyle(PAINT[[RED, YELLOW, BLUE][i]!]!, 1).fillRoundedRect(x + 3, cy - r + 4, w - 6, w - 6, 3);
+      g.fillStyle(PAINT[[RED, YELLOW, BLUE][i]!]!, 1).fillCircle(x + w / 2, cy - r + 4 + (w - 6) / 2, (w - 6) / 2);
     });
   } else if (kind === 'chunk') {
     // Many small buckets.
     const c = s / 2.4;
-    [0, 1].forEach((y) => [0, 1].forEach((x) => box(cx - r + x * (s - c), cy - r + y * (s - c), c, c, PAINT[[RED, YELLOW, BLUE, RED][y * 2 + x]!]!, 4)));
+    [0, 1].forEach((y) => [0, 1].forEach((x) => tin(cx - r + x * (s - c) + c / 2, cy - r + y * (s - c) + c / 2, c / 2, PAINT[[RED, YELLOW, BLUE, RED][y * 2 + x]!]!)));
   } else {
     // A crown: the boss.
     g.fillStyle(THEME.gold, 1);

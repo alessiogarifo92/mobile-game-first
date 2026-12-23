@@ -12,6 +12,8 @@ export const THEME = {
   beltDark: 0xc4b498,
   /** Hidden-pixel cover: dark enough for a white "?" to reach 4.5:1 contrast. */
   hidden: 0x756a55,
+  /** The same brown for the "?" on a covered tin's label (#309). */
+  hiddenCss: '#756A55',
   ink: 0x2b2d42,
   inkCss: '#2B2D42',
   subCss: '#66637A',
@@ -28,6 +30,14 @@ export const THEME = {
   stoneDark: 0x5f626b,
   /** Tin steel (#308): the body of the paint cans. */
   steel: 0xe9ebee,
+  /** Inside of a tin (#309): the wall under the rim, and the bare metal where the paint has run out. */
+  steelMid: 0xb9bdc5,
+  steelDark: 0x8d929c,
+  /** The same wall and reflection on a covered tin, warm like its lid (`hidden`). */
+  lidMid: 0x8e8574,
+  lidLight: 0xbab5aa,
+  /** Shadow of a tin on the table (#309). */
+  tinShadow: 0x8f7f63,
   /** Warning red (the red paint): the last free waiting slot pulses in it before a jam (#293). */
   alert: 0xe63946,
   /** Reward gold: the 'gold' skin, finished-universe skins. */
@@ -70,6 +80,9 @@ export const TINT: Record<number, number> = {
 
 /** The triangle a finished yellow pixel keeps (#308): a yellow is never taken for a finished orange. */
 export const YELLOW_DONE_SIGN = 0xffe49f;
+
+/** Reflection on the paint ring of a tin (#309): a light tint of the paint. */
+export const PAINT_GLOSS: Record<number, number> = { [RED]: 0xf4a6ac, [YELLOW]: 0xffdf8e, [BLUE]: 0xa6c9ff };
 
 /** Colour-blind support: every primary also has a shape. */
 export const SYMBOL: Record<number, string> = { [RED]: '●', [YELLOW]: '▲', [BLUE]: '■' };

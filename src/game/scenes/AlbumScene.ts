@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { COLOR_CODES } from '../../core/colors';
+import { BLUE, COLOR_CODES, RED, YELLOW } from '../../core/colors';
 import { stageProgress, stageSkin, universeSkin, type Skin } from '../../core/album';
 import { VIEW } from '../../core/layout';
 import { paintedTileNumbers, paintedTiles } from '../../core/mural';
@@ -10,9 +10,9 @@ import {
 } from '../../core/universes';
 import { publishDebug } from '../debug';
 import { LEVELS, STAGES, UNIVERSES, getProgress, setSkin, skinsUnlocked, stageTitle, t, universeTitle } from '../store';
-import { drawSkin } from '../skins';
 import { PAINT, THEME } from '../theme';
-import { button, drawMural, label, lockIcon, progressBar, screenBackground } from '../ui';
+import { drawTin } from '../tin';
+import { button, drawMural, label, lockIcon, progressBar, screenBackground, veilTin } from '../ui';
 import { openView, viewHeight } from '../view';
 
 type Point = { x: number; y: number };
@@ -202,13 +202,10 @@ export class AlbumScene extends Phaser.Scene {
     panel.fillRoundedRect(60, ry, VIEW.width - 120, 330, THEME.radius.panel);
     label(this, VIEW.width / 2, ry + 50, t(title), THEME.type.md).setWordWrapWidth(VIEW.width - 160);
     const jar = this.add.graphics();
-    [PAINT[1]!, PAINT[2]!, PAINT[4]!].forEach((color, k) => {
-      const x = VIEW.width / 2 - 110 + k * 110;
-      jar.fillStyle(color, unlocked ? 1 : 0.35);
-      jar.fillRoundedRect(x - 42, ry + 100, 84, 84, THEME.radius.jar);
-      drawSkin(jar, skin, x, ry + 142, 84, unlocked ? 1 : 0.35);
-      jar.lineStyle(3, THEME.ink, unlocked ? 1 : 0.35);
-      jar.strokeRoundedRect(x - 42, ry + 100, 84, 84, THEME.radius.jar);
+    [RED, YELLOW, BLUE].forEach((color, k) => {
+      const x = VIEW.width / 2 - 150 + k * 150;
+      drawTin(jar, { x, y: ry + 146, size: 124, color, skin });
+      if (!unlocked) veilTin(jar, x, ry + 146, 124, THEME.paper);
     });
     let action: Point | null = null;
     if (!unlocked) {

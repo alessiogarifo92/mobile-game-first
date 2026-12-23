@@ -6,6 +6,8 @@ export interface Shooter {
   id: number;
   color: Primary;
   ammo: number;
+  /** Shots it had when the level began (#309): the paint ring on its tin shortens from there. */
+  start?: number;
   /** Lane index on the belt (only meaningful while on the belt). */
   pos: number;
   /** Lanes already visited in the current loop. */
@@ -69,7 +71,7 @@ export function createGame(level: Level, options: { boardGap?: number } = {}): G
     level,
     lanes: levelLanes(level),
     ...createBoard(level),
-    queues: level.columns.map((col) => col.map((s) => ({ ...s, id: nextId++, pos: 0, traveled: 0 }))),
+    queues: level.columns.map((col) => col.map((s) => ({ ...s, id: nextId++, start: s.ammo, pos: 0, traveled: 0 }))),
     slots: Array.from({ length: level.slots }, () => null),
     pending: [],
     belt: [],

@@ -39,6 +39,15 @@ export function dropLabelY(cy: number, h: number): number {
   return cy - h / 2 + 0.6 * h;
 }
 
+/** A circle as a closed outline of `steps` points, clockwise from the top (the dashed place of a tin on the belt, #309). */
+export function circlePoints(cx: number, cy: number, r: number, steps = 32): Point[] {
+  const n = Math.max(3, Math.floor(steps));
+  return Array.from({ length: n }, (_, i): Point => {
+    const a = (i / n) * 2 * Math.PI - Math.PI / 2;
+    return [cx + r * Math.cos(a), cy + r * Math.sin(a)];
+  });
+}
+
 /** Points along the quadratic Bézier a → c → b, both ends included. */
 export function quadCurve(a: Point, c: Point, b: Point, steps = 24): Point[] {
   const n = Math.max(1, Math.floor(steps));

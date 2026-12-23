@@ -1,10 +1,10 @@
 import Phaser from 'phaser';
 import { BLUE, BROWN, RED } from '../core/colors';
 import type { LegendId } from '../core/legend';
-import { beltLoadMarks, queueTabs, threadPath } from '../core/marks';
-import { PAINT, THEME } from './theme';
-import { drawSkin } from './skins';
-import { cellAt, drawDashed, drawDashedDrop, drawDrop, drawFilm, drawIce, drawStone, drawTunnel, dropText, iceCounter, keyIcon, label, lockIcon } from './ui';
+import { beltLoadMarks, circlePoints, queueTabs, threadPath } from '../core/marks';
+import { THEME } from './theme';
+import { drawReturnDrop } from './tin';
+import { cellAt, drawDashed, drawDashedDrop, drawFilm, drawIce, drawStone, drawTunnel, iceCounter, keyIcon, label, lockIcon, tinAt, tinTexts } from './ui';
 
 /** Size of a legend icon: every icon fits a square this wide, centred on its point. */
 export const LEGEND_ICON = 64;
@@ -19,24 +19,14 @@ export function drawLegendIcon(scene: Phaser.Scene, g: Phaser.GameObjects.Graphi
     g.fillStyle(fill, 1);
     g.fillRoundedRect(x - half, y - half, 2 * half, 2 * half, THEME.radius.cell);
   };
-  const jar = (fill: number) => {
-    g.fillStyle(fill, 1);
-    g.fillRoundedRect(x - 26, y - 26, 52, 52, THEME.radius.jar);
-    g.lineStyle(3, THEME.ink, 1);
-    g.strokeRoundedRect(x - 26, y - 26, 52, 52, THEME.radius.jar);
-  };
   switch (id) {
-    case 'drop': {
-      const fill = PAINT[RED]!;
-      drawDrop(g, x, y, 52, fill);
-      const at = dropText(fill, y, 52);
-      add(label(scene, x, at.y, '2', THEME.type.xs, at.color));
+    case 'drop':
+      tinTexts(scene, add, [drawReturnDrop(g, x, y, 52, 2)]);
       break;
-    }
     case 'urgent':
       g.lineStyle(4, THEME.alert, 1);
-      g.strokeRoundedRect(x - 28, y - 28, 56, 56, THEME.radius.jar);
-      drawDashedDrop(g, x, y, 38, THEME.ink);
+      g.strokeCircle(x, y, 29);
+      drawDashedDrop(g, x, y, 38, THEME.alert);
       break;
     case 'tabs': {
       g.fillStyle(THEME.ink, 0.06);
@@ -58,9 +48,9 @@ export function drawLegendIcon(scene: Phaser.Scene, g: Phaser.GameObjects.Graphi
       for (const p of m.places) {
         if (p.taken) {
           g.fillStyle(THEME.ink, 0.7);
-          g.fillRoundedRect(p.x, p.y, p.w, p.h, 4);
+          g.fillCircle(p.x + p.w / 2, p.y + p.h / 2, p.w / 2);
         } else {
-          drawDashed(g, [[p.x, p.y], [p.x + p.w, p.y], [p.x + p.w, p.y + p.h], [p.x, p.y + p.h]], 4, 3, THEME.ink, 2, 0.8, 0, true);
+          drawDashed(g, circlePoints(p.x + p.w / 2, p.y + p.h / 2, p.w / 2), 4, 3, THEME.ink, 2, 0.8, 0, true);
         }
       }
       break;
@@ -112,10 +102,7 @@ export function drawLegendIcon(scene: Phaser.Scene, g: Phaser.GameObjects.Graphi
       cellAt(g, x, y, 2 * half, BROWN, RED);
       break;
     case 'pattern':
-      jar(PAINT[BLUE]!);
-      drawSkin(g, 'dots', x, y, 52);
-      g.lineStyle(3, THEME.ink, 1);
-      g.strokeRoundedRect(x - 26, y - 26, 52, 52, THEME.radius.jar);
+      tinAt(scene, g, add, { x, y, size: 60, color: BLUE, skin: 'dots' });
       break;
   }
 }

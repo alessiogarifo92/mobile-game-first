@@ -12,7 +12,7 @@ import type { Primary } from '../../core/colors';
 import { comfortOffered } from '../../core/difficultyMark';
 import { JAM_BUTTON, JAM_CANVAS, jamPanelLayout, jamPanelTop, type JamPanelLayout } from '../../core/jamPanel';
 import { escapeKey, forecastLeftover, freeSlots, jamEscape, leftoverHint, urgentMark, type JamEscape, type LeftoverForecast, type UrgentMark } from '../../core/leftover';
-import { beltLoadMarks, keyThreads, marchOffset, pulseAlpha, queueTabs, threadPath } from '../../core/marks';
+import { beltLoadMarks, circlePoints, keyThreads, marchOffset, pulseAlpha, queueTabs, threadPath } from '../../core/marks';
 import { PANEL_ARM_MS, PANEL_FADE_MS, jamHintKey } from '../../core/panelInput';
 import { newlyCompletedUniverse } from '../../core/universeMenu';
 import { universeLevels, universeOf } from '../../core/universes';
@@ -39,19 +39,28 @@ import {
 import { BLUE, BROWN, GREEN, ORANGE, PURPLE, RED, YELLOW } from '../../core/colors';
 import { PAINT, SYMBOL, THEME, css } from '../theme';
 import { drawChangeIcon } from '../changeIcon';
-import { drawSkin } from '../skins';
+import { ringFraction } from '../../core/tin';
+import { DROP_H, drawDropOnTin, drawMark, drawTin, drawWell, strokeRing, type TinSpec, type TinText } from '../tin';
 import { drawTipArt, hasSharedArt } from '../tipArt';
 import { LEGEND_ICON, drawLegendIcon } from '../legendArt';
 import { legendKeys, legendRows, type LegendId } from '../../core/legend';
-import { button, cellAt, drawDashed, drawDashedDrop, drawDrop, dropText, drawCell, drawFilm, drawIce, drawTunnel, drawStone, iceCounter, keyIcon, label, lockIcon, onTap, progressBar, screenBackground, textStyle } from '../ui';
+import { button, cellAt, drawDashed, drawDashedDrop, drawCell, drawFilm, drawIce, drawTunnel, drawStone, iceCounter, keyIcon, label, lockIcon, onTap, progressBar, screenBackground, textStyle, tinAt } from '../ui';
 import { openView, unitsPerCssPixel, viewHeight } from '../view';
 
 const TICK_MS = 85;
 /** Gap left around each pixel: the paper shows as a thin line between them (#308). */
 const CELL_INSET = 1;
+/** Sets how far apart two buckets board the belt (`boardGap`): part of the rules, so it did not change with the tins. */
 const BELT_JAR = 54;
-/** Height of the leftover drop on a bucket (#293): ~24 px on a 360 px phone, with room for a two-digit number. */
-const DROP_H = 50;
+/** Width of the tins (#309): on the belt, in a waiting slot, at the front of a column and behind it (smaller, never faded). */
+const BELT_TIN = 60;
+const SLOT_TIN = 80;
+const FRONT_TIN = 96;
+/** The drop of a waiting tin sits lower than on a column, clear of the title over the slots. */
+const SLOT_DROP_LIFT = Math.PI / 9;
+const QUEUED_TIN = 74;
+/** How long an emptied tin stays in sight with its 0 before it leaves. */
+const EMPTY_MS = 220;
 /** The legend button in the header, between ◀ and the title (#293, #288). */
 const LEGEND_BUTTON = { x: 168, y: 64 };
 /** How long a refused tap shakes its column and highlights the belt indicator. */
@@ -64,6 +73,8 @@ const REVEAL_MS = 420;
 /** Gap between the level name (or the hint) and the difficulty-change banner (#77, #229) that hangs under it. */
 const BANNER_GAP = 8;
 const GUIDE_TEXT = { tap: 'guide.tap', watch: 'guide.watch', next: 'guide.next', free: 'guide.free' } as const;
+
+const tinDebug = (s: Shooter) => ({ ammo: s.ammo, ring: ringFraction(s.ammo, s.start) });
 
 type WinPoint = { x: number; y: number };
 
@@ -114,6 +125,8 @@ export class PlayScene extends Phaser.Scene {
   private iceMarks = new Map<number, Phaser.GameObjects.Text>();
   /** Covered buckets that reached the front of their column, with the time their reveal started. */
   private reveals = new Map<number, number>();
+  /** Buckets that just ran out of paint (#309): the lane they stood on and when. */
+  private emptied: { lane: number; at: number; shooter: Shooter }[] = [];
   /** Hidden pixels turning over (#152): cell → time their reveal started. */
   private pixelReveals = new Map<number, number>();
   /** Hidden pixels uncovered by a shot still in flight: they stay covered until the drop lands. */
@@ -198,6 +211,7 @@ export class PlayScene extends Phaser.Scene {
     this.tipsShown = [];
     this.launchAmmo = new Map();
     this.reveals = new Map();
+    this.emptied = [];
     this.pixelReveals = new Map();
     this.revealPending = new Set();
     this.pixelRevealCount = 0;
@@ -574,8 +588,8 @@ export class PlayScene extends Phaser.Scene {
     const inner = this.add.container(0, 0, [bg, g]);
     const card = this.add.container(0, 0, [shade, inner]).setDepth(12);
     inner.add(label(this, VIEW.width / 2, y0 + 60, t(`tip.${id}.title` as const), THEME.type.lg));
-    const sq = (gx: number, gy: number, fill: number, alpha = 1) => {
-      g.fillStyle(fill, alpha);
+    const sq = (gx: number, gy: number, fill: number) => {
+      g.fillStyle(fill, 1);
       g.fillRoundedRect(gx - 24, gy - 24, 48, 48, THEME.radius.cell);
     };
     const cx = VIEW.width / 2;
@@ -585,14 +599,8 @@ export class PlayScene extends Phaser.Scene {
       const y = y0 + 190;
       [YELLOW, BLUE, null].forEach((col, i) => {
         const sx = cx - 105 + i * 105;
-        g.lineStyle(3, THEME.ink, 0.3);
-        g.strokeRoundedRect(sx - 42, y - 42, 84, 84, THEME.radius.jar);
-        if (col === null) return;
-        g.fillStyle(PAINT[col]!, 1);
-        g.fillRoundedRect(sx - 32, y - 32, 64, 64, THEME.radius.jar);
-        g.lineStyle(3, THEME.ink, 1);
-        g.strokeRoundedRect(sx - 32, y - 32, 64, 64, THEME.radius.jar);
-        inner.add(label(this, sx, y, SYMBOL[col]!, THEME.type.md, '#ffffff'));
+        drawWell(g, sx, y, 88);
+        if (col !== null) tinAt(this, g, (o) => inner.add(o), { x: sx, y, size: 76, color: col });
       });
     } else if (id === 'mixing') {
       // Visual equations: the whole tip in one glance. Rows packed at 56px (48px squares + 8) so the card fits under
@@ -629,16 +637,10 @@ export class PlayScene extends Phaser.Scene {
     } else if (id === 'covered') {
       // A "?" bucket behind the front → at the front it shows its colour.
       const y = y0 + 200;
-      const bucket = (bx: number, fill: number, mark: string) => {
-        g.fillStyle(fill, 1);
-        g.fillRoundedRect(bx - 32, y - 32, 64, 64, THEME.radius.jar);
-        g.lineStyle(3, THEME.ink, 1);
-        g.strokeRoundedRect(bx - 32, y - 32, 64, 64, THEME.radius.jar);
-        inner.add(label(this, bx, y, mark, THEME.type.md, '#ffffff'));
-      };
-      bucket(cx - 110, THEME.hidden, '?');
+      const bucket = (x: number, covered: boolean) => tinAt(this, g, (o) => inner.add(o), { x, y, size: 80, color: BLUE, covered });
+      bucket(cx - 110, true);
       inner.add(label(this, cx, y, '→', THEME.type.lg));
-      bucket(cx + 110, PAINT[BLUE]!, SYMBOL[BLUE]!);
+      bucket(cx + 110, false);
     } else if (id === 'blocked') {
       // The bucket just refused (#176): its shot → the first cell in its way (circled, with what opens it) → the pixel
       // it wanted behind. Without a case (never expected), a blue shot stopped by an orange pixel.
@@ -647,11 +649,7 @@ export class PlayScene extends Phaser.Scene {
       const fx = cx - 110;
       // The refused bucket itself, as big as the pixels: a small "■→" alone read as "the picture is orange" (T17).
       const bx = cx - 236;
-      g.fillStyle(PAINT[ex.color]!, 1);
-      g.fillRoundedRect(bx - 26, y - 26, 52, 52, THEME.radius.jar);
-      g.lineStyle(3, THEME.ink, 1);
-      g.strokeRoundedRect(bx - 26, y - 26, 52, 52, THEME.radius.jar);
-      inner.add(label(this, bx, y, SYMBOL[ex.color]!, THEME.type.sm, '#ffffff'));
+      tinAt(this, g, (o) => inner.add(o), { x: bx, y, size: 64, color: ex.color });
       inner.add(label(this, cx - 178, y, '→', THEME.type.md, css(PAINT[ex.color]!)));
       const f = ex.front;
       if (f.kind === 'stone') drawStone(g, fx - 24, y - 24, 48, 48);
@@ -722,7 +720,12 @@ export class PlayScene extends Phaser.Scene {
         for (const e of this.gs.events) this.splash(e);
         for (const e of this.gs.stoneHits) this.stoneSplash(e);
         for (const d of this.gs.departures) {
-          if (d.slot === null) continue;
+          if (d.slot === null) {
+            // It empties on a hit: that lane is where it stood.
+            const hit = this.gs.events.find((e) => e.shooterId === d.shooterId);
+            if (hit) this.emptied.push({ lane: hit.lane, at: this.time.now, shooter: { id: d.shooterId, color: hit.color, ammo: 0, pos: hit.lane, traveled: 0 } });
+            continue;
+          }
           const back = this.gs.slots[d.slot];
           const tip = tipOnReturn(back?.ammo !== this.launchAmmo.get(d.shooterId), getProgress().seenTips, this.tipsShown);
           if (tip && !this.guide) this.showTip(tip);
@@ -860,8 +863,7 @@ export class PlayScene extends Phaser.Scene {
 
   private drawSlotFrames(): void {
     this.slotFrames.clear();
-    this.slotFrames.lineStyle(3, THEME.ink, 0.25);
-    for (const s of this.layout.slots) this.slotFrames.strokeRoundedRect(s.x, s.y, s.w, s.h, THEME.radius.jar);
+    for (const s of this.layout.slots) drawWell(this.slotFrames, s.x + s.w / 2, s.y + s.h / 2, s.w, 0.25);
   }
 
   /** Pooled text. Phaser re-rasterises and re-uploads a text on every setText/setFontSize/setColor, so only changes are applied. */
@@ -880,30 +882,13 @@ export class PlayScene extends Phaser.Scene {
     this.textState.set(t, { value, size, color });
   }
 
-  /** `covered`: draw the bucket's cover ("?", no colour) instead of its paint; `squash` narrows it while it turns over. */
-  private jar(x: number, y: number, size: number, shooter: Shooter, alpha = 1, covered = false, squash = 1): void {
-    const g = this.dynamic;
-    const c = covered ? THEME.hidden : PAINT[shooter.color]!;
-    const w = Math.max(size * squash, 2);
-    const r = Math.min(THEME.radius.jar, w / 2);
-    g.fillStyle(THEME.ink, 0.15 * alpha);
-    g.fillRoundedRect(x - w / 2 + 3, y - size / 2 + 5, w, size, r);
-    g.fillStyle(c, alpha);
-    g.fillRoundedRect(x - w / 2, y - size / 2, w, size, r);
-    if (w > 16) {
-      g.fillStyle(THEME.ink, 0.25 * alpha);
-      g.fillRoundedRect(x - w / 2 + 6, y - size / 2 - 6, w - 12, 12, 5); // lid
-    }
-    if (!covered && squash === 1) drawSkin(g, getProgress().skin, x, y, size, alpha);
-    g.lineStyle(3, THEME.ink, alpha);
-    g.strokeRoundedRect(x - w / 2, y - size / 2, w, size, r);
-    if (alpha > 0.5 && squash > 0.6) {
-      // Floors keep the numbers legible (≥ 12 px on a 360 px phone) on the small belt jars.
-      const small = size < 70;
-      // A covered bucket shows "?" where its colour symbol goes: the cover is told by its mark, not by its colour.
-      this.text(x, y - size * (small ? 0.27 : 0.18), covered ? '?' : SYMBOL[shooter.color]!, Math.max(size * (covered ? 0.32 : 0.26), 18));
-      this.text(x, y + size * (small ? 0.2 : 0.16), String(shooter.ammo), Math.max(size * 0.36, 24));
-    }
+  /** A bucket on the board (#309): a tin seen from above with its shots left; `extra` tells its state. */
+  private tin(x: number, y: number, size: number, s: Shooter, extra: Pick<TinSpec, 'covered' | 'squash' | 'mark'> = {}): void {
+    this.tinTexts(drawTin(this.dynamic, { x, y, size, color: s.color, ammo: s.ammo, start: s.start, skin: getProgress().skin, ...extra }));
+  }
+
+  private tinTexts(texts: readonly TinText[]): void {
+    for (const t of texts) this.text(t.x, t.y, t.value, t.size, t.color);
   }
 
   /** Cover state of a column bucket: hidden behind the front, then turning over once it reaches the front. */
@@ -937,11 +922,25 @@ export class PlayScene extends Phaser.Scene {
     this.dynamic.clear();
     this.textIndex = 0;
 
-    gs.pending.forEach((s, i) => this.jar(layout.entry.x - i * 10, layout.entry.y + i * 6, BELT_JAR, s, 0.85));
+    // Just emptied (#309): the bare tin with its 0 stays where it ran out for a moment, under the ones still riding.
+    this.emptied = this.emptied.filter((e) => this.time.now - e.at < EMPTY_MS);
+    for (const e of this.emptied) {
+      const p = beltPoint(layout, e.lane);
+      this.tin(p.x, p.y, BELT_TIN, e.shooter);
+    }
+    // Drawn from the last in line, so the next one to board is on top.
+    [...gs.pending].reverse().forEach((s, k) => {
+      const i = gs.pending.length - 1 - k;
+      this.tin(layout.entry.x - i * 10, layout.entry.y + i * 6, BELT_TIN, s);
+    });
     for (const s of gs.belt) {
       const p = beltPoint(layout, s.pos - 1 + alpha);
-      this.jar(p.x, p.y, BELT_JAR, s);
+      this.tin(p.x, p.y, BELT_TIN, s);
     }
+    // The one that found no place (#309): beside the full row of slots, with a red ring.
+    const lastSlot = layout.slots[layout.slots.length - 1]!;
+    const beside = Math.min(lastSlot.x + 1.5 * lastSlot.w + 24, VIEW.width - 0.6 * SLOT_TIN);
+    [...gs.jammed].reverse().forEach((s) => this.tin(beside, lastSlot.y + lastSlot.h / 2, SLOT_TIN, s, { mark: 'stuck' }));
     const since = this.refused ? this.time.now - this.refused.at : Infinity;
     const flashing = since < REFUSE_MS;
     // Decaying side-to-side shake of whatever was tapped.
@@ -952,14 +951,14 @@ export class PlayScene extends Phaser.Scene {
     gs.slots.forEach((s, i) => {
       const r = layout.slots[i];
       const dx = this.refused?.slot === i ? shake : 0;
-      if (s && r) this.jar(r.x + r.w / 2 + dx, r.y + r.h / 2, r.w - 8, s);
+      if (s && r) this.tin(r.x + r.w / 2 + dx, r.y + r.h / 2, SLOT_TIN, s);
     });
     gs.queues.forEach((queue, c) => {
       const r = layout.columns[c]!;
       const dx = this.refused?.column === c ? shake : 0;
       queue.slice(0, COLUMN_SHOWN).forEach((s, k) => {
         const face = this.columnFace(s, k);
-        this.jar(r.x + r.w / 2 + dx, r.y + layout.jar / 2 + 6 + k * layout.columnStep, k === 0 ? layout.jar : layout.jar - 14, s, k === 0 ? 1 : 0.55, face.covered, face.squash);
+        this.tin(r.x + r.w / 2 + dx, r.y + layout.jar / 2 + 6 + k * layout.columnStep, k === 0 ? FRONT_TIN : QUEUED_TIN, s, face);
       });
       // One tab per bucket hidden behind the three shown (#288, instead of "+N"): counted, not read.
       const top = r.y + COLUMN_SHOWN * layout.columnStep - 2;
@@ -978,7 +977,7 @@ export class PlayScene extends Phaser.Scene {
   }
 
   /**
-   * Leftover preview (#145, drawn as a sign since #293): a paint drop with the number N on every bucket that could be
+   * Leftover preview (#145, drawn as a sign since #293): a white drop with the number N on every bucket that could be
    * launched (top of a column, or waiting in a slot) and would come back with N shots; no drop, it empties. When that
    * return would take the last free waiting slot, a dashed drop pulses in that slot (the old "!"); when no slot would be
    * left at all, the whole waiting row pulses. The forecast ignores the buckets already on the belt, so it is exact on
@@ -997,11 +996,11 @@ export class PlayScene extends Phaser.Scene {
     const buckets: { s: Shooter; x: number; y: number; size: number; slot: boolean }[] = [];
     gs.queues.forEach((q, c) => {
       const r = layout.columns[c]!;
-      if (q[0]) buckets.push({ s: q[0], x: r.x + r.w / 2, y: r.y + layout.jar / 2 + 6, size: layout.jar, slot: false });
+      if (q[0]) buckets.push({ s: q[0], x: r.x + r.w / 2, y: r.y + layout.jar / 2 + 6, size: FRONT_TIN, slot: false });
     });
     gs.slots.forEach((s, i) => {
       const r = layout.slots[i];
-      if (s && r) buckets.push({ s, x: r.x + r.w / 2, y: r.y + r.h / 2, size: r.w - 8, slot: true });
+      if (s && r) buckets.push({ s, x: r.x + r.w / 2, y: r.y + r.h / 2, size: SLOT_TIN, slot: true });
     });
     const free = freeSlots(gs);
     const shown: LeftoverForecast[] = [];
@@ -1017,14 +1016,7 @@ export class PlayScene extends Phaser.Scene {
       if (!hint) continue;
       shown.push(f);
       this.hintLabels.push(hint.label);
-      // Columns: on the top-right corner, above the lid. Slots: on the bottom-right corner, clear of the ammo number.
-      const h = DROP_H;
-      const cx = b.x + b.size / 2 - 6;
-      const cy = b.slot ? b.y + b.size / 2 - h / 2 + 10 : b.y - b.size / 2 + 2;
-      const fill = PAINT[b.s.color]!;
-      drawDrop(g, cx, cy, h, fill, THEME.ink, 3);
-      const txt = dropText(fill, cy, h);
-      this.text(cx, txt.y, String(hint.leftover), THEME.type.xs, txt.color);
+      this.tinTexts([drawDropOnTin(g, b.x, b.y, b.size, hint.leftover, DROP_H, b.slot ? SLOT_DROP_LIFT : undefined)]);
     }
     this.urgent = urgentMark(gs, shown);
     this.drawUrgent(this.urgent);
@@ -1036,13 +1028,17 @@ export class PlayScene extends Phaser.Scene {
     if (!mark) return;
     const g = this.dynamic;
     const alpha = pulseAlpha(this.time.now, this.reducedMotion);
-    const rects = mark.kind === 'slot' ? [this.layout.slots[mark.index]!] : this.layout.slots;
-    for (const r of rects) {
+    if (mark.kind === 'full') {
+      // Round the whole row, never round a tin: a red ring on a tin means it does not fit (#309).
+      const { slots } = this.layout;
+      const first = slots[0]!;
+      const last = slots[slots.length - 1]!;
+      const pad = 9;
       g.lineStyle(5, THEME.alert, alpha);
-      g.strokeRoundedRect(r.x - 2, r.y - 2, r.w + 4, r.h + 4, THEME.radius.jar + 2);
-    }
-    if (mark.kind === 'slot') {
-      const r = rects[0]!;
+      g.strokeRoundedRect(first.x - pad, first.y - pad, last.x + last.w - first.x + 2 * pad, first.h + 2 * pad, first.h / 2 + pad);
+    } else {
+      const r = this.layout.slots[mark.index]!;
+      strokeRing(g, r.x + r.w / 2, r.y + r.h / 2, r.w / 2 + 2, 5, THEME.alert, alpha);
       drawDashedDrop(g, r.x + r.w / 2, r.y + r.h / 2, r.h * 0.62, THEME.alert, alpha, 4);
     }
   }
@@ -1058,7 +1054,7 @@ export class PlayScene extends Phaser.Scene {
 
   /**
    * #182: while a "!" shows, the subtitle line under the title says how to get out of the jam it warns about, and a
-   * gold ring marks the bucket to launch first when one would not come back. The subtitle gets its text back after.
+   * gold and ink double ring marks the bucket to launch first when one would not come back. The subtitle gets its text back after.
    */
   private drawEscape(ids: string | null): void {
     const e = this.gs.status === 'playing' && ids !== null ? this.currentEscape(ids) : null;
@@ -1078,15 +1074,10 @@ export class PlayScene extends Phaser.Scene {
     const { layout } = this;
     const r = e.from === 'slot' ? layout.slots[e.index] : layout.columns[e.index];
     if (!r) return;
-    const size = e.from === 'slot' ? r.w : layout.jar;
+    const size = e.from === 'slot' ? SLOT_TIN : FRONT_TIN;
     const x = r.x + r.w / 2;
     const y = e.from === 'slot' ? r.y + r.h / 2 : r.y + layout.jar / 2 + 6;
-    const pad = 10;
-    const g = this.dynamic;
-    g.lineStyle(8, THEME.gold, 1);
-    g.strokeRoundedRect(x - size / 2 - pad, y - size / 2 - pad, size + 2 * pad, size + 2 * pad, THEME.radius.jar + pad / 2);
-    g.lineStyle(2, THEME.ink, 1);
-    g.strokeRoundedRect(x - size / 2 - pad - 4, y - size / 2 - pad - 4, size + 2 * pad + 8, size + 2 * pad + 8, THEME.radius.jar + pad);
+    drawMark(this.dynamic, 'suggested', x, y, size);
   }
 
   /** The blocker circles, when they belong to this game and none of their pixels has changed since; else none. */
@@ -1165,10 +1156,9 @@ export class PlayScene extends Phaser.Scene {
       const w = p.w + grow;
       if (p.taken) {
         g.fillStyle(THEME.ink, full ? 1 : 0.6);
-        g.fillRoundedRect(x, y, w, w, 6);
+        g.fillCircle(x + w / 2, y + w / 2, w / 2);
       } else {
-        const r = 6;
-        drawDashed(g, [[x + r, y], [x + w - r, y], [x + w, y + r], [x + w, y + w - r], [x + w - r, y + w], [x + r, y + w], [x, y + w - r], [x, y + r]], 5, 4, THEME.ink, 2, strong ? 0.9 : 0.5, 0, true);
+        drawDashed(g, circlePoints(x + w / 2, y + w / 2, w / 2), 5, 4, THEME.ink, 2, strong ? 0.9 : 0.5, 0, true);
       }
     }
     this.beltMarks = { x: m.belt.x, y: m.places[0]?.y ?? m.belt.y, w: m.right - m.belt.x, h: Math.max(m.belt.h, m.places[0]?.h ?? 0) };
@@ -1424,16 +1414,7 @@ export class PlayScene extends Phaser.Scene {
     bg.strokeRoundedRect(100, top + card.top, VIEW.width - 200, card.height, THEME.radius.panel);
     c.add(bg);
     const jars = this.add.graphics();
-    const s = card.jarSize;
-    [PAINT[RED]!, PAINT[YELLOW]!, PAINT[BLUE]!].forEach((color, k) => {
-      const x = VIEW.width / 2 - 110 + k * 110;
-      const y = top + card.jars;
-      jars.fillStyle(color, 1);
-      jars.fillRoundedRect(x - s / 2, y - s / 2, s, s, THEME.radius.jar);
-      drawSkin(jars, skin, x, y, s);
-      jars.lineStyle(3, THEME.ink, 1);
-      jars.strokeRoundedRect(x - s / 2, y - s / 2, s, s, THEME.radius.jar);
-    });
+    [RED, YELLOW, BLUE].forEach((color, k) => drawTin(jars, { x: VIEW.width / 2 - 110 + k * 110, y: top + card.jars, size: card.jarSize, color, skin }));
     c.add(jars);
     const y = top + card.use;
     const draw = (): void => {
@@ -1494,6 +1475,13 @@ export class PlayScene extends Phaser.Scene {
     this.jamL = L;
     const c = this.panel(t('jam.title'), L.height);
     const top = L.top;
+    // The panel covers the slots: the tin that does not fit shows beside the title too (#309).
+    const stuck = this.gs.jammed[0];
+    if (stuck) {
+      const g = this.add.graphics();
+      c.add(g);
+      tinAt(this, g, (o) => c.add(o), { x: 150, y: top + 64, size: SLOT_TIN, color: stuck.color, ammo: stuck.ammo, start: stuck.start, skin: getProgress().skin, mark: 'stuck' });
+    }
     c.add(label(this, VIEW.width / 2, top + 146, t('jam.body'), THEME.type.sm, THEME.subCss, false));
     c.add(label(this, VIEW.width / 2, top + 196, n === 1 ? t('jam.missingOne') : t('jam.missing', { n }), THEME.type.sm, THEME.inkCss, true));
     if (L.near !== null) c.add(label(this, VIEW.width / 2, top + L.near, t('jam.nearMiss'), THEME.type.md, THEME.inkCss, true));
@@ -1688,6 +1676,13 @@ export class PlayScene extends Phaser.Scene {
       queueColors: gs.queues.map((q) => q.slice(0, 3).map((s, k) => (colorShown(s, k) ? s.color : null))),
       covered: gs.queues.reduce((n, q) => n + q.filter((s, k) => !colorShown(s, k)).length, 0),
       reveals: this.reveals.size,
+      // The tins on the board (#309): shots left and the share of the ring still painted.
+      tins: {
+        front: gs.queues.map((q) => (q[0] ? tinDebug(q[0]) : null)),
+        slots: gs.slots.map((s) => (s ? tinDebug(s) : null)),
+        belt: gs.belt.map(tinDebug),
+        stuck: gs.jammed.map(tinDebug),
+      },
       // Hidden pixels turning over (#152): how many started, which are running, and the frame of the first one.
       pixelReveal: this.pixelRevealDebug(),
     });
