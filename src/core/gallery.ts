@@ -130,6 +130,8 @@ export function roomLayout(viewHeight: number): RoomLayout {
   const canvas = hang([114, 340, 184, 158]);
   const mid = (canvas.x + canvas.w / 2) / S;
   const cardMax = 184;
+  // Where the wall is low the boss canvas hangs right above the door, which is then lower too.
+  const doorH = h < 850 ? 40 : 44;
   const rowY = tableY + (short ? 37 : 58);
   const btnH = short ? 54 : 62;
   const tin = short ? 50 : 68;
@@ -147,8 +149,8 @@ export function roomLayout(viewHeight: number): RoomLayout {
     },
     around: AROUND.map(hang),
     full: FULL.map(hang),
-    prevDoor: box(-10, tableY - 54, 98, 44),
-    nextDoor: box(390 - 88, tableY - 54, 98, 44),
+    prevDoor: box(-10, tableY - 10 - doorH, 98, doorH),
+    nextDoor: box(390 - 88, tableY - 10 - doorH, 98, doorH),
     tableY: px(tableY),
     rowY: px(rowY),
     mainButton: box(24, h - btnH - (short ? 12 : 34), 342, btnH),

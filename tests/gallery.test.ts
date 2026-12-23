@@ -113,13 +113,15 @@ describe('room layout', () => {
   });
 
   it.each(HEIGHTS)('keeps the card, the doors and the table apart at %i', (h) => {
-    const { easel, prevDoor, nextDoor, tableY, mainButton, albumButton, rowY, tin } = roomLayout(h);
+    const { easel, around, prevDoor, nextDoor, tableY, mainButton, albumButton, rowY, tin } = roomLayout(h);
     expect(easel.card.y).toBeGreaterThanOrEqual(easel.canvas.y + easel.canvas.h);
     expect(easel.card.w).toBeGreaterThanOrEqual(easel.minCardWidth);
     expect(overlap(easel.card, prevDoor)).toBe(false);
     expect(overlap(easel.card, nextDoor)).toBe(false);
     expect(easel.lampY).toBeLessThan(easel.canvas.y);
     for (const door of [prevDoor, nextDoor]) expect(door.y + door.h).toBeLessThan(tableY);
+    // A painting's shadow falls about 9 below its frame: the door stays clear of it.
+    for (const door of [prevDoor, nextDoor]) for (const r of around) expect(overlap({ ...r, h: r.h + 9 }, door)).toBe(false);
     expect(inside(mainButton, h)).toBe(true);
     expect(mainButton.y).toBeGreaterThanOrEqual(rowY + tin.size / 2);
     expect(overlap(albumButton, mainButton)).toBe(false);

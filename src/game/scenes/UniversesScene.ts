@@ -119,7 +119,7 @@ export class UniversesScene extends Phaser.Scene {
     }
     if (room.state === 'finished') drawPainting(g, LEVELS[room.ids.at(-1)! - 1]!, b);
     else {
-      const f = 9;
+      const f = today ? 6 : 9;
       g.fillStyle(room.state === 'locked' ? THEME.beltDark : THEME.ink, 1);
       g.fillRoundedRect(b.x, b.y, b.w, b.h, 4);
       g.fillStyle(today ? THEME.paper : THEME.canvasBack, 1);

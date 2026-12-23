@@ -23,9 +23,11 @@ function polyline(g: G, pts: readonly Pair[], width: number, color: number): voi
   for (const [x, y] of pts) g.fillCircle(x, y, width / 2); // round joints and ends
 }
 
+/** The shadow falls less under a small painting, or it would reach the name below it on the plan. */
 function shadow(g: G, r: Rect): void {
+  const k = r.w < 60 * S ? 0.4 : 1;
   g.fillStyle(THEME.wallShadow, 0.6);
-  g.fillRoundedRect(r.x + 2 * S, r.y + 5 * S, r.w, r.h, 4);
+  g.fillRoundedRect(r.x + 2 * S * k, r.y + 5 * S * k, r.w, r.h, 4);
 }
 
 /** A finished level, hung: its picture on a paper mat in an ink frame, gold for a boss. */
@@ -54,8 +56,8 @@ export function drawTurnedCanvas(g: G, r: Rect, look: { boss: boolean; hard: boo
   g.fillStyle(THEME.paper, 1);
   g.fillCircle(cx, cy, 17 * S);
   if (!look.hard) return;
-  // The "hard" diamond (#73): a shape, so it does not rest on colour.
-  for (const [d, color] of [[9 * S, THEME.paper], [6.5 * S, THEME.ink]] as const) {
+  // The "hard" diamond (#73): a shape, so it does not rest on colour; pale like the number while locked.
+  for (const [d, color] of [[9 * S, THEME.paper], [6.5 * S, look.open ? THEME.ink : THEME.subColor]] as const) {
     const x = cx + 15 * S, y = cy + 14 * S;
     g.fillStyle(color, 1);
     g.fillPoints(vec([[x - d, y], [x, y - d], [x + d, y], [x, y + d]]), true);
