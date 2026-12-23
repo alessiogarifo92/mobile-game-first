@@ -41,8 +41,8 @@ for (const size of [{ width: 360, height: 640 }, { width: 412, height: 915 }]) {
       await tap(page, 360, banner!.y + banner!.h / 2);
       expect(await mix(page, 'banner')).toBeNull();
       // Opening the level again (restart): already told, nothing shows.
-      const retry = (await page.evaluate(() => window.__mixBounds!())).find((o) => o.text === '⟲')!;
-      await tap(page, retry.x + retry.w / 2, retry.y + retry.h / 2);
+      const { retry } = await mix<{ retry: { x: number; y: number } }>(page, 'header');
+      await tap(page, retry.x, retry.y);
       await page.waitForFunction(() => window.__mix?.scene === 'play' && window.__mix.moves === 0);
       expect(await mix(page, 'banner')).toBeNull();
     });

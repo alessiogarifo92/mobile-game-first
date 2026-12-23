@@ -8,7 +8,7 @@ import type { Layout, Rect } from './layout';
  */
 
 /** Gap kept between the roof and the edges of the belt ring. */
-export const ROOF_INSET = 3;
+export const ROOF_INSET = 2;
 /** How far a mouth (the frame at each end of the tunnel) reaches along the belt, centred on the end of the roof. */
 export const MOUTH_DEPTH = 10;
 

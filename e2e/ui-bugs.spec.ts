@@ -24,8 +24,11 @@ test.describe('win panel ignores taps meant for the slots (#161)', () => {
     const slots = await mix<Rect[]>(page, 'slots');
     const slot = slots[1]!;
     const panel = await mix<{ second: { x: number; y: number } }>(page, 'winButtons');
-    // The panel's "second" button sits on top of this slot: the very case of the bug.
-    expect(Math.abs(panel.second.x - (slot.x + slot.w / 2)) < 130 && Math.abs(panel.second.y - (slot.y + slot.h / 2)) < 32).toBe(true);
+    // The panel's "second" button lies over the lower part of this slot (#310): a tap there is the very case of the bug.
+    const at = { x: slot.x + slot.w / 2, y: panel.second.y - 20 };
+    expect(at.y).toBeGreaterThan(slot.y);
+    expect(at.y).toBeLessThan(slot.y + slot.h);
+    expect(Math.abs(panel.second.x - at.x)).toBeLessThan(130);
     // Tap the slot in the same frame the panel shows up (a tap that is "in flight" at the win), from inside the page so
     // a slow runner cannot push it past the arming window.
     const tapped = page.evaluate(([x, y]) => new Promise<number>((resolve) => {
@@ -41,7 +44,7 @@ test.describe('win panel ignores taps meant for the slots (#161)', () => {
         resolve(performance.now() - start);
       };
       poll();
-    }), [slot.x + slot.w / 2, slot.y + slot.h / 2]);
+    }), [at.x, at.y]);
     await play(page, solution);
     expect(await tapped).toBeGreaterThan(0);
     await page.waitForTimeout(150);

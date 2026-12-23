@@ -22,8 +22,8 @@ export interface TinGeometry {
   label: number;
 }
 
-/** Under this radius a tin takes the compact proportions. */
-export const COMPACT_RADIUS = 41;
+/** Under this radius a tin takes the compact proportions: every belt tin (84 at most) and the slots of a short screen (#310). */
+export const COMPACT_RADIUS = 48;
 
 export function tinGeometry(size: number): TinGeometry {
   const r = Math.max(0, size) / 2;

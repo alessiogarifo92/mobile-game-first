@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_TABS, beltLoadMarks, dashSegments, dropLabelY, dropOutline, keyThreads, marchOffset, pulseAlpha, quadCurve, queueTabs, threadPath } from '../src/core/marks';
+import { MAX_TABS, dashSegments, dropLabelY, dropOutline, keyThreads, marchOffset, pulseAlpha, quadCurve, queueTabs, threadPath } from '../src/core/marks';
 import { applyHit, createBoard } from '../src/core/rules';
 import { BLUE, RED, level } from './helpers';
 import type { Point } from '../src/core/brownPixel';
@@ -202,34 +202,5 @@ describe('queueTabs (#288)', () => {
       // The two stacks keep a gap between them.
       expect(right[0]!.x - (left[0]!.x + left[0]!.w)).toBe(8);
     }
-  });
-});
-
-describe('beltLoadMarks (#288)', () => {
-  it('a belt strip, then one place per bucket the belt holds, the taken ones first', () => {
-    const m = beltLoadMarks(10, 100, 1, 2);
-    expect(m.belt).toEqual({ x: 10, y: 91, w: 52, h: 18 });
-    expect(m.places).toEqual([
-      { x: 74, y: 85, w: 30, h: 30, taken: true },
-      { x: 112, y: 85, w: 30, h: 30, taken: false },
-    ]);
-    expect(m.right).toBe(142);
-  });
-
-  it('clamps the load to the capacity and never goes negative', () => {
-    expect(beltLoadMarks(0, 0, 9, 3).places.every((p) => p.taken)).toBe(true);
-    expect(beltLoadMarks(0, 0, -1, 3).places.some((p) => p.taken)).toBe(false);
-  });
-
-  it('with no capacity, only the strip', () => {
-    const m = beltLoadMarks(0, 0, 0, 0);
-    expect(m.places).toEqual([]);
-    expect(m.right).toBe(52);
-  });
-
-  it('places never overlap and the largest belt of the levels (5) ends well before the middle of the screen', () => {
-    const m = beltLoadMarks(24, 0, 2, 5);
-    m.places.slice(1).forEach((p, i) => expect(p.x).toBeGreaterThan(m.places[i]!.x + m.places[i]!.w));
-    expect(m.right).toBeLessThan(300);
   });
 });

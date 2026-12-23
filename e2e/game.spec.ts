@@ -264,14 +264,18 @@ test.describe('full belt on a 360x640 phone', () => {
     const columns = await mix<Rect[]>(page, 'columns');
     expect(columns.length).toBeGreaterThan(capacity);
 
-    // The indicator (#288: a strip of belt and two bucket outlines, no "BELT 0/2") sits on the "waiting" row without
-    // touching its label.
+    // The indicator (#288: no "BELT 0/2"; #310: "On the belt, 0 of 2") sits beside the tray, on the other side from the
+    // "waiting" label, and touches neither.
     const texts = (await page.evaluate(() => window.__mixBounds!())).filter((o) => o.type === 'Text');
     expect(texts.some((o) => /^BELT /.test(o.text ?? ''))).toBe(false);
     const belt = await mix<Rect>(page, 'beltMarks');
-    const waiting = texts.find((o) => o.text === 'WAITING')!;
+    const waiting = texts.find((o) => o.text === 'Waiting')!;
     expect(belt).toBeTruthy();
-    expect(belt.x + belt.w).toBeLessThan(waiting.x);
+    expect(texts.some((o) => o.text === `0 of ${capacity}` && o.x >= belt.x - 1)).toBe(true);
+    const slots = await mix<Rect[]>(page, 'slots');
+    expect(waiting.x + waiting.w).toBeLessThan(slots[0]!.x);
+    expect(belt.x).toBeGreaterThan(slots.at(-1)!.x + slots.at(-1)!.w);
+    expect(belt.x + belt.w).toBeLessThanOrEqual(720);
 
     // Fills the belt and taps once more in a single burst of clicks, without reading the game state in between: four
     // round trips per tap used to take as long as a bucket's loop on a loaded runner, so the belt never filled (#105).

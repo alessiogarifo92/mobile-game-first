@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { BLUE, BROWN, RED } from '../core/colors';
 import type { LegendId } from '../core/legend';
-import { beltLoadMarks, circlePoints, queueTabs, threadPath } from '../core/marks';
+import { queueTabs, threadPath } from '../core/marks';
 import { THEME } from './theme';
 import { drawReturnDrop } from './tin';
 import { cellAt, drawDashed, drawDashedDrop, drawFilm, drawIce, drawStone, drawTunnel, iceCounter, keyIcon, label, lockIcon, tinAt, tinTexts } from './ui';
@@ -32,7 +32,7 @@ export function drawLegendIcon(scene: Phaser.Scene, g: Phaser.GameObjects.Graphi
       g.fillStyle(THEME.ink, 0.06);
       g.fillRoundedRect(x - 30, y - 30, 60, 26, 8);
       for (const t of queueTabs(3, 52, 7, 11)) {
-        g.fillStyle(THEME.beltDark, 1);
+        g.fillStyle(THEME.paper, 1);
         g.fillRoundedRect(x + t.x, y - 2 + t.y, t.w, t.h, t.h / 2);
         g.lineStyle(2, THEME.subColor, 1);
         g.strokeRoundedRect(x + t.x, y - 2 + t.y, t.w, t.h, t.h / 2);
@@ -40,19 +40,12 @@ export function drawLegendIcon(scene: Phaser.Scene, g: Phaser.GameObjects.Graphi
       break;
     }
     case 'belt': {
-      const m = beltLoadMarks(x - 32, y, 1, 2, 16, 4, 22);
-      g.fillStyle(THEME.belt, 1);
-      g.fillRoundedRect(m.belt.x, m.belt.y + 3, m.belt.w, m.belt.h - 6, (m.belt.h - 6) / 2);
-      g.lineStyle(2, THEME.ink, 0.7);
-      g.strokeRoundedRect(m.belt.x, m.belt.y + 3, m.belt.w, m.belt.h - 6, (m.belt.h - 6) / 2);
-      for (const p of m.places) {
-        if (p.taken) {
-          g.fillStyle(THEME.ink, 0.7);
-          g.fillCircle(p.x + p.w / 2, p.y + p.h / 2, p.w / 2);
-        } else {
-          drawDashed(g, circlePoints(p.x + p.w / 2, p.y + p.h / 2, p.w / 2), 4, 3, THEME.ink, 2, 0.8, 0, true);
-        }
-      }
+      // A stretch of the frame with a tin riding on it.
+      g.fillStyle(THEME.ink, 1);
+      g.fillRoundedRect(x - 32, y - 14, 64, 28, 4);
+      g.lineStyle(4, THEME.gold, 1);
+      g.strokePoints([new Phaser.Math.Vector2(x + 19, y - 7), new Phaser.Math.Vector2(x + 25, y), new Phaser.Math.Vector2(x + 19, y + 7)], false);
+      tinAt(scene, g, add, { x: x - 8, y, size: 44, color: RED });
       break;
     }
     case 'key':
