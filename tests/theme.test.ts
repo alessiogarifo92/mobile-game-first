@@ -63,3 +63,9 @@ describe('tints of the pixels to paint (#308)', () => {
     expect(contrast(YELLOW_DONE_SIGN, PAINT[YELLOW]!)).toBeGreaterThan(1.35);
   });
 });
+
+describe('"N cells left" label (#313)', () => {
+  it('keeps its white text readable: 4.5:1 or more', () => {
+    expect(contrast(THEME.white, THEME.alertLabel)).toBeGreaterThanOrEqual(4.5);
+  });
+});

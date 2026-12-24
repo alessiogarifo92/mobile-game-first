@@ -64,6 +64,6 @@ export function drawJamSheet(g: G, top: number, screenHeight: number): void {
 
 /** The red label under the picture: how much is missing. */
 export function drawMissingLabel(g: G, x: number, y: number, w: number, h: number): void {
-  g.fillStyle(THEME.alert, 1);
+  g.fillStyle(THEME.alertLabel, 1);
   g.fillRoundedRect(x, y, w, h, 6);
 }

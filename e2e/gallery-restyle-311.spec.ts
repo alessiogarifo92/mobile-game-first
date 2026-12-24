@@ -17,7 +17,7 @@ test.describe.configure({ mode: 'parallel' });
 type Point = { x: number; y: number };
 type JamButtons = { continue: Point | null; hint: Point | null; retry: Point };
 type JamScreen = { panel: { top: number; height: number }; tray: { tray: Rect; slots: Rect[]; stuck: Point & { size: number } }; missing: string };
-type WinScreen = { frame: Rect; card: Rect; tableY: number; strip: { y: number; size: number; textY: number }; next: Rect; secondary: Rect; covered: boolean };
+type WinScreen = { frame: Rect; card: Rect; tableY: number; strip: { y: number; size: number; textY: number }; next: Rect; secondary: Rect; covered: boolean; settled: boolean };
 
 async function start(page: Page, id: number, language: 'it' | 'en') {
   const completed = Array.from({ length: id - 1 }, (_, i) => i + 1);
@@ -51,10 +51,11 @@ for (const size of [{ width: 360, height: 640 }, { width: 412, height: 915 }]) {
         await start(page, 11, language);
         await play(page, await mix<Move[]>(page, 'solution'));
         await overlay(page, 'win');
-        await page.waitForFunction(() => (window as unknown as { __mix: { winScreen: { covered: boolean } } }).__mix.winScreen.covered);
+        await page.waitForFunction(() => (window as unknown as { __mix: { winScreen: { covered: boolean; settled: boolean } } }).__mix.winScreen.settled);
         await page.waitForTimeout(PANEL_ARM_WAIT);
         await shot(page, '01-win');
         const L = await mix<WinScreen>(page, 'winScreen');
+        expect(L.covered).toBe(true);
         // One thing under the other, none over the painting.
         expect(L.card.y).toBeGreaterThan(bottom(L.frame));
         expect(L.strip.y).toBeGreaterThan(bottom(L.card));

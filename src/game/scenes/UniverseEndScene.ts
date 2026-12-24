@@ -5,6 +5,7 @@ import { universeSkin, type Skin } from '../../core/album';
 import { paintedTiles } from '../../core/mural';
 import { universeLevels } from '../../core/universes';
 import { universeName } from '../../core/i18n';
+import { REDUCED_MOTION_QUERY, prefersReducedMotion } from '../../core/motion';
 import { sfx } from '../audio';
 import { publishDebug } from '../debug';
 import { LEVELS, UNIVERSES, getProgress, t } from '../store';
@@ -50,6 +51,9 @@ export class UniverseEndScene extends Phaser.Scene {
     label(this, VIEW.width / 2, 150 + off / 4, t('universes.body', { name }), THEME.type.sm, THEME.subCss, false).setWordWrapWidth(VIEW.width - 120);
 
     // Mural (#92): the empty tiles first, then every tile of a painted level joins one by one.
+    // With reduced motion the tiles fade in together, and the padlock fades where it is (#313).
+    const reduced = prefersReducedMotion(window.matchMedia?.(REDUCED_MOTION_QUERY));
+    const { step, fade } = reduced ? { step: 0, fade: THEME.motion.reducedMs } : { step: TILE_STEP_MS, fade: TILE_FADE_MS };
     const tiles = paintedTiles(LEVELS, getProgress().completed, this.universe);
     const area = 500;
     const left = (VIEW.width - area) / 2;
@@ -62,9 +66,9 @@ export class UniverseEndScene extends Phaser.Scene {
       if (!painted) return;
       const g = this.add.graphics().setAlpha(0);
       drawMuralTile(g, this.universe, i, left, top, area, true);
-      this.tweens.add({ targets: g, alpha: 1, delay: i * TILE_STEP_MS, duration: TILE_FADE_MS });
+      this.tweens.add({ targets: g, alpha: 1, delay: i * step, duration: fade });
     });
-    const mosaicMs = tiles.length * TILE_STEP_MS + TILE_FADE_MS;
+    const mosaicMs = tiles.length * step + fade;
 
     // The universe's own bucket style (universes 2–5), shown under the mural.
     this.skin = universeSkin(this.universe);
@@ -95,7 +99,7 @@ export class UniverseEndScene extends Phaser.Scene {
         status.setText(t('universes.opened', { n: next.id }));
         sfx.win();
         this.tweens.add({
-          targets: lock, alpha: 0, y: -40, duration: 400, onComplete: () => {
+          targets: lock, alpha: 0, y: reduced ? 0 : -40, duration: reduced ? THEME.motion.reducedMs : 400, onComplete: () => {
             this.done = true;
             this.publish();
           },
