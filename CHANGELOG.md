@@ -2,6 +2,18 @@
 
 ## Non rilasciato
 
+## 0.8.0 — la galleria (24 dicembre 2026)
+
+**Il gioco ha una veste nuova**: la galleria. La mappa è un museo con le sue sale, i secchielli sono barattoli di vernice rotondi, la schermata di gioco, la vittoria e l'ingorgo sono ridisegnati e le animazioni sono nuove. Il disegno è più nitido e i font sono nel gioco, anche offline.
+
+### Sale, pianta del museo e nuove schermate (#307)
+
+- **Barattoli tondi** con l'anello della vernice che si svuota, in tutti gli stati (#309).
+- **Schermata di gioco** nuova, con la disposizione pensata anche per i telefoni bassi (#310).
+- **Mappa**: una sala per schermata, porte per passare da una sala all'altra e la "Pianta del museo" con i cinque universi (#312).
+- **Vittoria e ingorgo**: il quadro finito resta in vista sotto la lampada; il pannello dell'ingorgo sale dal basso e non copre il quadro (#311).
+- **Animazioni** nuove, ridotte con "riduci animazioni" (#313). "Sala" sostituisce "Stage" nei testi e l'etichetta "Mancano N" ha un rosso più leggibile.
+
 ### Gallery restyle 1/6: tokens, bundled fonts, sharp drawing, yellow vs orange (#308)
 
 - Fredoka 600 and Nunito 700 (SIL OFL 1.1) ship with the game, offline included. The canvas uses the phone's real pixels, up to 1440 across. Unpainted cells have a light tint of their final colour and one sign per missing colour; finished yellow keeps a triangle, finished orange is plain, and the win screen has no signs. Direction and tokens in `docs/design/README.md`, screenshots in `docs/test-evidence/308-gallery-tokens-fonts/`.
