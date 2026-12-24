@@ -58,6 +58,8 @@ export const THEME = {
   tinShadow: 0x8f7f63,
   /** Warning red (the red paint): the last free waiting slot pulses in it before a jam (#293). */
   alert: 0xe63946,
+  /** The red of the "N cells left" label (#313): darker than `alert`, so its white text reads at 4.5:1 or more. */
+  alertLabel: 0xd92b39,
   /** Reward gold: the 'gold' skin, finished-universe skins. */
   gold: 0xffd166,
   /** Bundled fonts (src/game/fonts.ts, #308): `head` for titles, numbers and buttons, `body` for everything else. */

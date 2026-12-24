@@ -104,7 +104,7 @@ Geometry in `src/core/winScreen.ts` and `src/core/jamScreen.ts`, drawing in `src
 | Screen | Look |
 |---|---|
 | Win | no popup: the finished painting stays large under the lamp on the empty wall. Below it a paper card with its name, the room's progress strip, then "Next painting" and "Back to the room" |
-| Jam | the painting, the full tray and the tin that does not fit all stay in view. A red label under the painting counts the missing cells. The panel rises from the bottom, below the tray, says why the game is stuck and holds the ways out |
+| Jam | the painting, the full tray and the tin that does not fit all stay in view. A red label under the painting (`alertLabel` #D92B39, white text at 4.5:1 or more) counts the missing cells. The panel rises from the bottom, below the tray, says why the game is stuck and holds the ways out |
 
 | State | What changes |
 |---|---|

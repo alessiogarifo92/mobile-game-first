@@ -145,7 +145,7 @@ export class AlbumScene extends Phaser.Scene {
     const band = this.add.graphics();
     band.fillStyle(PAINT[info.color]!, 1);
     band.fillRoundedRect(80, 130, VIEW.width - 160, 70, 35);
-    label(this, VIEW.width / 2, 165, `${t('map.stage', { n: stage })} · ${stageTitle(info.key)}  ${t('map.progress', { done: p.done, total: p.total })}`, THEME.type.sm, '#ffffff');
+    label(this, VIEW.width / 2, 165, `${t('map.roomShort', { n: stage })} · ${stageTitle(info.key)}  ${t('map.progress', { done: p.done, total: p.total })}`, THEME.type.sm, '#ffffff');
 
     // Up to LEVELS_PER_STAGE paintings, 5 per row.
     const levels = LEVELS.filter((l) => l.stage === stage);

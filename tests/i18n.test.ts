@@ -90,8 +90,14 @@ describe('i18n', () => {
 describe('stage vs universe wording (#154)', () => {
   it('calls the end of a stage by its room, as the map does (#311), never "Mondo", in Italian', () => {
     expect(translate('it', 'win.stageComplete')).toBe('Sala completata! Nuovo disegno sui secchielli');
-    expect(translate('it', 'map.stage', { n: 3 })).toBe('Stage 3');
+    expect(translate('it', 'map.roomShort', { n: 3 })).toBe('Sala 3');
     expect(translate('en', 'win.stageComplete')).toBe('Room complete! New bucket pattern unlocked');
+  });
+
+  it('says room, never stage, in every text the player reads (#313)', () => {
+    for (const lang of LANGUAGES) {
+      for (const [key, text] of Object.entries(DICTIONARIES[lang])) expect(text, `${lang} ${key}`).not.toMatch(/\bstages?\b/i);
+    }
   });
 
   it('keeps "mondo" out of every Italian text', () => {
