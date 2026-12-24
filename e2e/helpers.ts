@@ -5,6 +5,7 @@ import { buildLanes, parseLevel, type LevelDef } from '../src/core/level';
 import { cloneBoard, createBoard, type Board } from '../src/core/rules';
 import { runLoop, type Move } from '../src/core/solver';
 import { universeOfStage } from '../src/core/universes';
+import { FAST, setFrameSpeed } from './frameClock';
 
 export type Rect = { x: number; y: number; w: number; h: number };
 /** The win and jam panel buttons ignore taps for 450 ms after they appear (#161): wait that out before pressing one. */
@@ -141,11 +142,16 @@ export async function waitSim(page: Page, done: () => boolean): Promise<void> {
   }
 }
 
-/** Plays moves with real taps, waiting for the belt to empty between moves; returns the tips it closed. */
+/**
+ * Plays moves with real taps, waiting for the belt to empty between moves; returns the tips it closed. All the moves but
+ * the last run on a faster frame clock (#318): the last one, and so the win or the jam it leads to and any single move a
+ * test looks at, always runs at real speed.
+ */
 export async function play(page: Page, moves: Move[]): Promise<string[]> {
   const tips: string[] = [];
   const columns = await mix<Rect[]>(page, 'columns');
-  for (const m of moves) {
+  for (const [i, m] of moves.entries()) {
+    if (moves.length > 1) await page.evaluate(setFrameSpeed, i < moves.length - 1 ? FAST : 1);
     const closed = await dismissTip(page);
     if (closed) tips.push(closed);
     const r = m.from === 'column' ? columns[m.index]! : (await mix<Rect[]>(page, 'slots'))[m.index]!;
