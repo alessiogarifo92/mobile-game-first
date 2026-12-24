@@ -63,7 +63,7 @@ jobs:
         env:
           # Tests per shard, from measured times: the slow stage tests are at the end of the suite. They only balance the
           # time: with any weights every test runs in exactly one shard. One per shard; recompute with scripts/ci/shards-cli.ts.
-          PWTEST_SHARD_WEIGHTS: '76:92:102:63:36:34:26:61'
+          PWTEST_SHARD_WEIGHTS: '95:86:98:50:43:33:25:60'
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
