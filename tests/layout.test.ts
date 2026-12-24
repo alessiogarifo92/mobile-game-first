@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MIN_TOUCH, MIN_TOUCH_PX, VIEW, beltPoint, cellRect, computeLayout, contains, placeTipCard, tipMinTouch, tipOkBand } from '../src/core/layout';
+import { MIN_TOUCH, MIN_TOUCH_PX, VIEW, around, beltPoint, cellRect, clipTo, computeLayout, contains, handSpot, placeTipCard, tipMinTouch, tipOkBand } from '../src/core/layout';
 
 describe('layout', () => {
   const l = computeLayout(8, 6, 3, 2);
@@ -44,7 +44,8 @@ describe('layout', () => {
 
   it('keeps big levels within the board', () => {
     const big = computeLayout(12, 12, 4, 4);
-    expect(big.cell * 12).toBeLessThanOrEqual(600 - 2 * big.beltThickness);
+    expect(big.belt.w).toBeLessThanOrEqual(VIEW.width);
+    expect(big.belt.y + big.belt.h).toBeLessThan(big.tableY);
     expect(big.columns[0]!.x).toBeGreaterThanOrEqual(0);
   });
 });
@@ -121,5 +122,72 @@ describe('tipOkBand (#286)', () => {
   it('stays inside the card', () => {
     expect(tipOkBand(10, 100, 24)).toEqual({ y: 0, h: 100 });
     expect(tipOkBand(200, 100, 24)).toEqual({ y: 100, h: 0 });
+  });
+});
+
+describe('hand of the guide and of the hint (#310)', () => {
+  const HAND = 62;
+
+  it.each([[2, 1280], [4, 1280], [5, 1280], [5, 1420], [3, 1599]])('touches the front tin and leaves its number and the next bucket free: %i columns, %i high', (columns, height) => {
+    const l = computeLayout(16, 16, 4, columns, height);
+    l.columns.forEach((c) => {
+      const centre = { x: c.x + c.w / 2, y: l.queueY[0]! };
+      const r = l.tins.front / 2;
+      const at = handSpot(centre, r, HAND);
+      expect(Math.hypot(at.x - centre.x, at.y - centre.y)).toBeCloseTo(r + 6);
+      expect(at.y).toBeGreaterThan(centre.y);
+      // The fingertip is already beside the queued bucket, not over it.
+      expect(Math.abs(at.x - centre.x)).toBeGreaterThanOrEqual(l.tins.queued / 2);
+      expect(at.x + (at.side > 0 ? HAND : 0)).toBeLessThanOrEqual(VIEW.width);
+      expect(at.x - (at.side < 0 ? HAND : 0)).toBeGreaterThanOrEqual(0);
+    });
+  });
+
+  it('comes from the left only when the right has no room', () => {
+    expect(handSpot({ x: 100, y: 0 }, 50, HAND).side).toBe(1);
+    expect(handSpot({ x: 660, y: 0 }, 50, HAND)).toMatchObject({ side: -1 });
+    expect(handSpot({ x: 660, y: 0 }, 50, HAND).x).toBeLessThan(660);
+  });
+});
+
+describe('rows of buckets on a tall screen (#310)', () => {
+  it.each([1420, 1500, 1600, 1700])('keeps a clear gap between the rows: %i high', (height) => {
+    const l = computeLayout(16, 16, 4, 4, height);
+    const sizes = [l.tins.front, l.tins.queued, l.tins.queued];
+    l.queueY.slice(1).forEach((y, k) => expect(y - l.queueY[k]! - (sizes[k]! + sizes[k + 1]!) / 2).toBeGreaterThanOrEqual(14));
+  });
+});
+
+describe('still parts painted once (#310)', () => {
+  const area = (r: { w: number; h: number }) => r.w * r.h;
+  const outer = { x: 0, y: 0, w: 100, h: 80 };
+
+  it('covers everything but the hole, with no overlap', () => {
+    const hole = { x: 20, y: 10, w: 50, h: 40 };
+    const parts = around(outer, hole);
+    expect(parts.reduce((n, r) => n + area(r), 0)).toBe(area(outer) - area(hole));
+    parts.forEach((a, i) => parts.slice(i + 1).forEach((b) => {
+      const w = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+      const h = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+      expect(w > 0 && h > 0).toBe(false);
+    }));
+  });
+
+  it('cuts a shape to a rectangle', () => {
+    const triangle = [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 0, y: 100 }];
+    expect(clipTo(triangle, { x: -10, y: -10, w: 200, h: 200 })).toEqual(triangle);
+    expect(clipTo(triangle, { x: 200, y: 200, w: 10, h: 10 })).toEqual([]);
+    const corner = clipTo(triangle, { x: 0, y: 0, w: 60, h: 60 });
+    expect(corner).toHaveLength(5);
+    expect(corner).toContainEqual({ x: 60, y: 40 });
+    expect(corner).toContainEqual({ x: 40, y: 60 });
+  });
+
+  it.each([1280, 1420, 1600])('leaves the wall whole around the frame: %i high', (height) => {
+    const l = computeLayout(16, 16, 4, 4, height);
+    for (const r of around({ x: 0, y: 0, w: VIEW.width, h: l.tableY }, l.frame)) {
+      expect(r.w).toBeGreaterThan(0);
+      expect(r.h).toBeGreaterThan(0);
+    }
   });
 });

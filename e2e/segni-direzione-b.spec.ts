@@ -89,15 +89,18 @@ for (const size of [{ width: 360, height: 640 }, { width: 412, height: 915 }]) {
         expect(await mix<number>(page, 'keyThreads')).toBe(0);
       });
 
-      test(`#288: tabs count the hidden buckets, and the belt load is a picture, not "BELT 0/2" (${tag})`, async ({ page }) => {
+      test(`#288: tabs count the hidden buckets, and the belt load is not "BELT 0/2" (${tag})`, async ({ page }) => {
         test.setTimeout(120_000);
-        // Level 40: one column holds 7 buckets (4 behind the three shown), and the belt takes 2.
+        // Level 40: one column holds 7 buckets (4 behind the three shown, 5 behind the two of a short phone, #310), and the
+        // belt takes 2.
         await start(page, language, 40);
         const tabs = await mix<number[]>(page, 'tabs');
-        expect(Math.max(...tabs)).toBe(4);
+        expect(Math.max(...tabs)).toBe(size.height === 640 ? 5 : 4);
         const texts = (await page.evaluate(() => window.__mixBounds!())).filter((o) => o.type === 'Text').map((o) => o.text ?? '');
         expect(texts.some((t) => /^\+\d/.test(t))).toBe(false);
         expect(texts.some((t) => /^(BELT|NASTRO) /.test(t))).toBe(false);
+        // Published once the first frame is drawn, which can come after the scene has opened on a loaded machine.
+        await waitSim(page, () => (window as unknown as { __mix: { beltMarks: unknown } }).__mix.beltMarks !== null);
         const belt = await mix<{ x: number; y: number; w: number; h: number }>(page, 'beltMarks');
         expect(belt.w).toBeGreaterThan(0);
         await checkOnScreen(page, `tabs ${tag}`);

@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import { PANEL_ARM_WAIT, checkOnScreen, mix, openLevel, play, waitScene, waitSim, type Rect } from './helpers';
+import { translate } from '../src/core/i18n';
 import type { Move } from '../src/core/solver';
+import levels from '../src/levels/levels.json' with { type: 'json' };
 
 /**
  * #229 (playtest T21, §4): "max 1 secchielli", the "bigger picture" banner covering the level name on levels 296 and 299,
@@ -17,10 +19,11 @@ type Sim = { overlay: string | null };
 /**
  * Every pair of texts that overlap by more than a hair, above `maxY` (the header and banner, or the whole panel).
  * Texts of three characters or fewer are skipped: they are the bucket numbers and symbols, which sit on their jar by design;
- * so are the slots' own label, which stays drawn (dimmed) behind a panel.
+ * so are the labels beside the slots, which stay drawn (dimmed) behind a panel.
  */
+const TRAY_LABEL = /^(Waiting|In attesa|On the belt|Sul nastro|\d+ (of|di) \d+)$/;
 async function overlappingTexts(page: Page, maxY = Infinity): Promise<string[]> {
-  const objects = (await page.evaluate(() => window.__mixBounds!())).filter((o) => o.text && o.text.length > 3 && !['WAITING', 'ATTESA'].includes(o.text) && o.y + o.h <= maxY && o.w > 0 && o.h > 0);
+  const objects = (await page.evaluate(() => window.__mixBounds!())).filter((o) => o.text && o.text.length > 3 && !TRAY_LABEL.test(o.text) && o.y + o.h <= maxY && o.w > 0 && o.h > 0);
   const bad: string[] = [];
   for (let i = 0; i < objects.length; i++) {
     for (let j = i + 1; j < objects.length; j++) {
@@ -54,15 +57,18 @@ for (const size of [{ width: 360, height: 640 }, { width: 412, height: 915 }]) {
         [290, { it: 'Nastro: max 1 secchiello', en: 'Belt: max 1 bucket' }],
         [300, { it: 'Nastro: max 1 secchiello', en: 'Belt: max 1 bucket' }],
       ] as const) {
-        test(`level ${id}: the banner says "${fact[language]}" under the level name, covering nothing (${tag})`, async ({ page }) => {
+        test(`level ${id}: the banner says "${fact[language]}" away from the level name, covering nothing (${tag})`, async ({ page }) => {
           await start(page, id, before(id));
           const banner = (await mix<{ fact: string; y: number; h: number } | null>(page, 'banner'))!;
           expect(banner.fact).toBe(fact[language]);
           const bounds = await page.evaluate(() => window.__mixBounds!());
-          const name = bounds.filter((o) => o.text && o.y > 80 && o.y < 140 && !o.text.startsWith('Level') && !o.text.startsWith('Livello')).sort((a, b) => a.y - b.y)[0]!;
-          // The level name ends above the banner, which ends above the painted picture (the belt's 64 px frame may sit under
-          // its lower edge on a tall picture at 360x640: it is decoration, the picture and everything tappable stay clear).
-          expect(name.y + name.h).toBeLessThanOrEqual(banner.y);
+          const title = translate(language, `level.${levels[id - 1]!.name}` as Parameters<typeof translate>[1]);
+          const name = bounds.find((o) => o.text === title)!;
+          // The level name is in the header on a short screen, above the banner, and on the card under the picture on a
+          // tall one (#310). The banner ends above the painted picture (the belt's 64 px frame may sit under its lower
+          // edge at 360x640: it is decoration, the picture and everything tappable stay clear).
+          expect(name).toBeTruthy();
+          expect(name.y + name.h <= banner.y || name.y >= banner.y + banner.h).toBe(true);
           const belt = await mix<Rect>(page, 'beltRect');
           expect(banner.y + banner.h).toBeLessThanOrEqual(belt.y + 64);
           expect(await overlappingTexts(page, banner.y + banner.h)).toEqual([]);

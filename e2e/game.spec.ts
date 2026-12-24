@@ -6,7 +6,7 @@ import { createGame } from '../src/core/sim';
 import type { Move } from '../src/core/solver';
 import { universeOfStage } from '../src/core/universes';
 
-import { LAST_LEVEL, SEEN_ALL, dismissTip, jamSequence, mix, openLevel, play, shots, tap, throttleCpu, waitScene, waitSim, type Rect, PANEL_ARM_WAIT } from './helpers';
+import { LAST_LEVEL, SEEN_ALL, dismissTip, jamSequence, mix, openLevel, play, pressToRoom, room, shots, tap, throttleCpu, waitRoom, waitScene, waitSim, type Rect, PANEL_ARM_WAIT } from './helpers';
 
 test('first launch: English, guided level 1 played to a win, level 2 unlocked', async ({ page }) => {
   const errors: string[] = [];
@@ -165,8 +165,7 @@ test('the language is chosen in Settings and remembered; How to play pages throu
   expect(await mix(page, 'language')).toBe('it'); // survives a reload
 });
 
-test('the map is split into stages and scrolls to far levels', async ({ page }) => {
-  test.setTimeout(300_000); // the whole map to scroll with real drags
+test('the map is split into rooms, one per stage, and swipes lead to far levels', async ({ page }) => {
   await page.addInitScript((p) => localStorage.setItem('mix-and-splash/progress/v1', p), SEEN_ALL);
   await page.goto('/');
   await waitScene(page, 'menu');
@@ -176,12 +175,13 @@ test('the map is split into stages and scrolls to far levels', async ({ page }) 
   expect(headers.map((h) => h.stage)).toEqual([...new Set(universe1.map((d) => d.stage))]);
   const nodes = await mix<{ id: number; boss: boolean }[]>(page, 'nodes');
   expect(nodes.filter((n) => n.boss).map((n) => n.id)).toEqual(universe1.filter((d) => d.boss).map((d) => d.id));
-  const before = await mix<number>(page, 'scrollY');
+  const before = await room(page);
   const last = universe1.length;
   if (shots) await page.screenshot({ path: `${shots}/10-mappa-stage.png` });
-  await openLevel(page, last); // needs real scrolling: the map opens at the bottom
+  await openLevel(page, last); // needs real swipes: the map opens on the first room
   expect(await mix(page, 'levelId')).toBe(last);
-  expect(before).toBeGreaterThan(0);
+  expect(before).toBe(1);
+  expect(universe1.at(-1)!.stage).toBeGreaterThan(before);
 });
 
 test('completing a stage unlocks its bucket style in the album', async ({ page }) => {
@@ -230,19 +230,23 @@ test('the level 1 guide is in Italian when the language is Italian', async ({ pa
   expect(await mix<string>(page, 'guideText')).toBe('Manda il prossimo!');
 });
 
-test('the map scrolls with the mouse wheel and the keyboard', async ({ page }) => {
+test('the mouse wheel and the keyboard walk through the rooms', async ({ page }) => {
   await page.goto('/');
   await waitScene(page, 'menu');
   const box = (await page.locator('canvas').boundingBox())!;
-  const start = await mix<number>(page, 'scrollY');
+  expect(await room(page)).toBe(1);
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.wheel(0, 300);
+  await waitRoom(page, 2);
+  await page.waitForTimeout(400); // one spin moves one room: the next one counts after a pause
   await page.mouse.wheel(0, -300);
-  await page.waitForFunction((y) => (window as unknown as { __mix: { scrollY: number } }).__mix.scrollY < y, start);
-  const up = await mix<number>(page, 'scrollY');
-  await page.keyboard.press('PageDown');
-  await page.waitForFunction((y) => (window as unknown as { __mix: { scrollY: number } }).__mix.scrollY > y, up);
-  await page.keyboard.press('Home');
-  await page.waitForFunction(() => (window as unknown as { __mix: { scrollY: number } }).__mix.scrollY === 0);
+  await waitRoom(page, 1);
+  await pressToRoom(page, 'PageDown', 2);
+  await pressToRoom(page, 'ArrowRight', 3);
+  await pressToRoom(page, 'ArrowLeft', 2);
+  await pressToRoom(page, 'End', 10);
+  await pressToRoom(page, 'PageUp', 9);
+  await pressToRoom(page, 'Home', 1);
 });
 
 test.describe('full belt on a 360x640 phone', () => {
@@ -254,20 +258,24 @@ test.describe('full belt on a 360x640 phone', () => {
     await page.goto('/');
     await waitScene(page, 'menu');
     await openLevel(page, 71);
-    await throttleCpu(page); // only from here: scrolling the map under throttling is slow and not what this test is about
+    await throttleCpu(page); // only from here: walking the map under throttling is slow and not what this test is about
     const { capacity } = await mix<{ used: number; capacity: number }>(page, 'belt');
     expect(capacity).toBe(2);
     const columns = await mix<Rect[]>(page, 'columns');
     expect(columns.length).toBeGreaterThan(capacity);
 
-    // The indicator (#288: a strip of belt and two bucket outlines, no "BELT 0/2") sits on the "waiting" row without
-    // touching its label.
+    // The indicator (#288: no "BELT 0/2"; #310: "On the belt, 0 of 2") sits beside the tray, on the other side from the
+    // "waiting" label, and touches neither.
     const texts = (await page.evaluate(() => window.__mixBounds!())).filter((o) => o.type === 'Text');
     expect(texts.some((o) => /^BELT /.test(o.text ?? ''))).toBe(false);
     const belt = await mix<Rect>(page, 'beltMarks');
-    const waiting = texts.find((o) => o.text === 'WAITING')!;
+    const waiting = texts.find((o) => o.text === 'Waiting')!;
     expect(belt).toBeTruthy();
-    expect(belt.x + belt.w).toBeLessThan(waiting.x);
+    expect(texts.some((o) => o.text === `0 of ${capacity}` && o.x >= belt.x - 1)).toBe(true);
+    const slots = await mix<Rect[]>(page, 'slots');
+    expect(waiting.x + waiting.w).toBeLessThan(slots[0]!.x);
+    expect(belt.x).toBeGreaterThan(slots.at(-1)!.x + slots.at(-1)!.w);
+    expect(belt.x + belt.w).toBeLessThanOrEqual(720);
 
     // Fills the belt and taps once more in a single burst of clicks, without reading the game state in between: four
     // round trips per tap used to take as long as a bucket's loop on a loaded runner, so the belt never filled (#105).

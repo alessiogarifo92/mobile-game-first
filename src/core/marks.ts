@@ -39,6 +39,15 @@ export function dropLabelY(cy: number, h: number): number {
   return cy - h / 2 + 0.6 * h;
 }
 
+/** A circle as a closed outline of `steps` points, clockwise from the top (the dashed place of a tin on the belt, #309). */
+export function circlePoints(cx: number, cy: number, r: number, steps = 32): Point[] {
+  const n = Math.max(3, Math.floor(steps));
+  return Array.from({ length: n }, (_, i): Point => {
+    const a = (i / n) * 2 * Math.PI - Math.PI / 2;
+    return [cx + r * Math.cos(a), cy + r * Math.sin(a)];
+  });
+}
+
 /** Points along the quadratic Bézier a → c → b, both ends included. */
 export function quadCurve(a: Point, c: Point, b: Point, steps = 24): Point[] {
   const n = Math.max(1, Math.floor(steps));
@@ -106,20 +115,11 @@ export function threadPath(from: Point, to: Point, bow = 0.18, steps = 24): Poin
 }
 
 /**
- * Opacity of a mark that pulses to ask for attention (the last free waiting slot, #293): a slow breath between 0.35 and
- * 1 every `periodMs`. With reduced motion it holds still at full strength, so the sign is still there, only not moving.
+ * Offset of the dashes of a thread that slowly walks from the key to its padlock (#288), `ms` after it appeared. It walks
+ * for `forMs` and then rests (#313: nothing moves for ever). Still with reduced motion.
  */
-export function pulseAlpha(ms: number, reduced: boolean, periodMs = 1100): number {
-  if (reduced) return 1;
-  const phase = (((ms % periodMs) + periodMs) % periodMs) / periodMs;
-  return 0.35 + 0.65 * (0.5 + 0.5 * Math.cos(phase * 2 * Math.PI));
-}
-
-/**
- * Offset of the dashes of a thread that slowly walks from the key to its padlock (#288). Still with reduced motion.
- */
-export function marchOffset(ms: number, reduced: boolean, speed = 0.02): number {
-  return reduced ? 0 : -ms * speed;
+export function marchOffset(ms: number, reduced: boolean, forMs: number, speed = 0.02): number {
+  return reduced ? 0 : 0 - Math.min(Math.max(ms, 0), forMs) * speed;
 }
 
 /**
@@ -168,22 +168,4 @@ export function queueTabs(hidden: number, w = 72, h = 8, pitch = 12, gap = 8): {
     const row = col === 0 ? i : i - left;
     return { x: col === 0 ? -w / 2 : gap / 2, y: row * pitch, w: half, h };
   });
-}
-
-/**
- * The belt load as a picture (#288, instead of "BELT 0/2"): a strip of belt, then one bucket outline per place on the
- * belt, solid when taken. Rects start at x and are centred on y; `used` beyond the capacity is clamped.
- */
-export function beltLoadMarks(x: number, y: number, used: number, capacity: number, size = 30, gap = 8, beltW = 52): {
-  belt: { x: number; y: number; w: number; h: number };
-  places: { x: number; y: number; w: number; h: number; taken: boolean }[];
-  right: number;
-} {
-  const belt = { x, y: y - 9, w: beltW, h: 18 };
-  const cap = Math.max(0, Math.floor(capacity));
-  const taken = Math.max(0, Math.min(cap, Math.floor(used)));
-  const x0 = x + beltW + 12;
-  const places = Array.from({ length: cap }, (_, i) => ({ x: x0 + i * (size + gap), y: y - size / 2, w: size, h: size, taken: i < taken }));
-  const right = cap > 0 ? x0 + cap * (size + gap) - gap : x + beltW;
-  return { belt, places, right };
 }

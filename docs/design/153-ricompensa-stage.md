@@ -28,5 +28,5 @@ Una scheda orizzontale con un barattolo e il testo "Lo trovi nell'Album, stage 1
 - **Spazio.** Il pannello passa da 760 a 940 unità solo quando c'è un premio; sta nei 1280 dello schermo più corto (360×640) con il titolo dello stage su due righe in italiano.
 
 ## Implementazione
-- `src/core/album.ts`: `stageReward(stage, skinInUso)` dice quale stile dà lo stage appena finito e se è già in uso. `src/core/progress.ts`: `useSkin(progress, skin, livelli)` mette uno stile guadagnato e rifiuta uno non sbloccato (usato dal pannello e dall'album via `store.setSkin`). `src/core/winPanel.ts`: posizioni del pannello con e senza premio. Unit test in `tests/album.test.ts`, `tests/progress.test.ts`, `tests/winPanel.test.ts`.
+- `src/core/album.ts`: `stageReward(stage, skinInUso)` dice quale stile dà lo stage appena finito e se è già in uso. `src/core/progress.ts`: `useSkin(progress, skin, livelli)` mette uno stile guadagnato e rifiuta uno non sbloccato (usato dal pannello e dall'album via `store.setSkin`). `src/core/winScreen.ts` (dal #311, prima `winPanel.ts`): posizioni della schermata con e senza premio. Unit test in `tests/album.test.ts`, `tests/progress.test.ts`, `tests/winScreen.test.ts`.
 - `PlayScene.showWin` disegna la scheda; `window.__mix` pubblica `reward`, `skin` e `winButtons.use` per lo spec `e2e/reward-153.spec.ts`.

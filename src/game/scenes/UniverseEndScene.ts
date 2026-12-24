@@ -1,17 +1,19 @@
 import Phaser from 'phaser';
-import { COLOR_CODES } from '../../core/colors';
+import { COLOR_CODES, PRIMARIES, RED } from '../../core/colors';
 import { VIEW } from '../../core/layout';
 import { universeSkin, type Skin } from '../../core/album';
 import { paintedTiles } from '../../core/mural';
 import { universeLevels } from '../../core/universes';
 import { universeName } from '../../core/i18n';
+import { REDUCED_MOTION_QUERY, prefersReducedMotion } from '../../core/motion';
 import { sfx } from '../audio';
 import { publishDebug } from '../debug';
 import { LEVELS, UNIVERSES, getProgress, t } from '../store';
 import { PAINT, THEME } from '../theme';
-import { drawSkin } from '../skins';
+import { drawTin } from '../tin';
 import { PANEL_ARM_MS } from '../../core/panelInput';
 import { button, drawMural, drawMuralTile, label, lockIcon, screenBackground } from '../ui';
+import { openView, viewHeight } from '../view';
 
 /** Time between two tiles joining the mural, and how long each takes to appear. */
 const TILE_STEP_MS = 24;
@@ -38,16 +40,20 @@ export class UniverseEndScene extends Phaser.Scene {
   }
 
   create(data: { universe?: number } = {}): void {
+    openView(this);
     this.universe = data.universe ?? 1;
     this.done = false;
     const info = UNIVERSES.find((u) => u.id === this.universe);
     const name = info ? universeName(getProgress().language, info.key) : '';
     screenBackground(this, THEME.bg);
-    const off = this.scale.height - VIEW.height; // extra height on tall screens
+    const off = viewHeight(this) - VIEW.height; // extra height on tall screens
     label(this, VIEW.width / 2, 90 + off / 4, t('universes.done'), THEME.type.lg);
     label(this, VIEW.width / 2, 150 + off / 4, t('universes.body', { name }), THEME.type.sm, THEME.subCss, false).setWordWrapWidth(VIEW.width - 120);
 
     // Mural (#92): the empty tiles first, then every tile of a painted level joins one by one.
+    // With reduced motion the tiles fade in together, and the padlock fades where it is (#313).
+    const reduced = prefersReducedMotion(window.matchMedia?.(REDUCED_MOTION_QUERY));
+    const { step, fade } = reduced ? { step: 0, fade: THEME.motion.reducedMs } : { step: TILE_STEP_MS, fade: TILE_FADE_MS };
     const tiles = paintedTiles(LEVELS, getProgress().completed, this.universe);
     const area = 500;
     const left = (VIEW.width - area) / 2;
@@ -60,9 +66,9 @@ export class UniverseEndScene extends Phaser.Scene {
       if (!painted) return;
       const g = this.add.graphics().setAlpha(0);
       drawMuralTile(g, this.universe, i, left, top, area, true);
-      this.tweens.add({ targets: g, alpha: 1, delay: i * TILE_STEP_MS, duration: TILE_FADE_MS });
+      this.tweens.add({ targets: g, alpha: 1, delay: i * step, duration: fade });
     });
-    const mosaicMs = tiles.length * TILE_STEP_MS + TILE_FADE_MS;
+    const mosaicMs = tiles.length * step + fade;
 
     // The universe's own bucket style (universes 2–5), shown under the mural.
     this.skin = universeSkin(this.universe);
@@ -70,11 +76,9 @@ export class UniverseEndScene extends Phaser.Scene {
     if (this.skin) {
       const jar = this.add.graphics();
       const jx = 130;
-      jar.fillStyle(PAINT[COLOR_CODES[info?.color ?? 'R']!]!, 1);
-      jar.fillRoundedRect(jx - 36, skinY - 36, 72, 72, THEME.radius.jar);
-      drawSkin(jar, this.skin, jx, skinY, 72);
-      jar.lineStyle(3, THEME.ink, 1);
-      jar.strokeRoundedRect(jx - 36, skinY - 36, 72, 72, THEME.radius.jar);
+      // Buckets hold only primaries: a universe of a mixed colour shows the first one in the mix.
+      const color = PRIMARIES.find((p) => p & COLOR_CODES[info?.color ?? 'R']!) ?? RED;
+      drawTin(jar, { x: jx, y: skinY, size: 80, color, skin: this.skin });
       label(this, jx + 60, skinY, t('album.newSkin'), THEME.type.xs, THEME.inkCss).setOrigin(0, 0.5).setAlign('left').setWordWrapWidth(VIEW.width - jx - 120);
     }
 
@@ -95,7 +99,7 @@ export class UniverseEndScene extends Phaser.Scene {
         status.setText(t('universes.opened', { n: next.id }));
         sfx.win();
         this.tweens.add({
-          targets: lock, alpha: 0, y: -40, duration: 400, onComplete: () => {
+          targets: lock, alpha: 0, y: reduced ? 0 : -40, duration: reduced ? THEME.motion.reducedMs : 400, onComplete: () => {
             this.done = true;
             this.publish();
           },
@@ -109,7 +113,7 @@ export class UniverseEndScene extends Phaser.Scene {
       });
     }
 
-    const by = Math.min(this.scale.height - 80, cardY + 220);
+    const by = Math.min(viewHeight(this) - 80, cardY + 220);
     button(this, VIEW.width / 2, by, 460, 88, next ? t('universes.next', { n: next.id }) : t('win.map'), () => {
       this.scene.start('menu', next ? { universe: next.id } : {});
     }, { name: 'go', armMs: PANEL_ARM_MS });

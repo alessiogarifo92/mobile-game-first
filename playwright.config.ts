@@ -10,7 +10,12 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
-  use: { baseURL: 'http://localhost:4173', ...devices['Pixel 7'], screenshot: 'only-on-failure', trace: 'retain-on-failure' },
+  // The canvas follows the phone's pixels (#308), and here it is drawn in software: at the Pixel 7's 2.625 the long levels
+  // ran out of time on CI. At 1 the canvas is 720 wide, as it always was before; e2e/gallery-restyle-308.spec.ts covers
+  // the real density. Screenshots (SHOTS_DIR) keep it too.
+  use: {
+    baseURL: 'http://localhost:4173', ...devices['Pixel 7'], deviceScaleFactor: process.env.SHOTS_DIR ? 2.625 : 1, screenshot: 'only-on-failure', trace: 'retain-on-failure',
+  },
   webServer: [
     { command: 'npm run build && npx vite preview --port 4173 --strictPort', url: 'http://localhost:4173', reuseExistingServer: !process.env.CI, timeout: 120_000 },
     // The same game with more levels than it ships (e2e/fixtures/more-levels.ts), for e2e/more-levels.spec.ts.

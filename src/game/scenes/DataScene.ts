@@ -8,6 +8,7 @@ import { publishDebug } from '../debug';
 import { LEVELS, getProgress, replaceProgress, resetProgress, t } from '../store';
 import { PAINT, THEME } from '../theme';
 import { button, label, screenBackground } from '../ui';
+import { openView, viewHeight } from '../view';
 
 /** Backup & reset: copy the save code, load one, or erase the progress (the only way it is ever erased). */
 export class DataScene extends Phaser.Scene {
@@ -26,12 +27,13 @@ export class DataScene extends Phaser.Scene {
   }
 
   create(data: { message?: MessageKey } = {}): void {
+    openView(this);
     screenBackground(this, THEME.bg);
     this.overlay = null;
     this.buttons = {};
     this.message = data.message ?? null;
     // Content is designed for 1280; taller screens get it centred.
-    const o = (this.scale.height - VIEW.height) / 2;
+    const o = (viewHeight(this) - VIEW.height) / 2;
     const cx = VIEW.width / 2;
 
     this.add_(button(this, 60, 64, 84, 64, '◀', () => this.scene.start('menu', { settings: true }), {
@@ -102,7 +104,7 @@ export class DataScene extends Phaser.Scene {
     if (this.overlay) return;
     const w = 600;
     const h = 460;
-    const H = this.scale.height;
+    const H = viewHeight(this);
     const x0 = (VIEW.width - w) / 2;
     const y0 = (H - h) / 2;
     const shade = screenBackground(this, THEME.ink, 0.45).setInteractive();
@@ -129,7 +131,7 @@ export class DataScene extends Phaser.Scene {
     publishDebug({
       scene: 'data',
       scrollY: this.cameras.main.scrollY,
-      screenHeight: this.scale.height,
+      screenHeight: viewHeight(this),
       buttons: this.buttons,
       message: this.message ? t(this.message) : null,
       overlay: !!this.overlay,

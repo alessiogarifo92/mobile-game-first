@@ -5,10 +5,12 @@ import { VIEW } from '../../core/layout';
 import type { MessageKey } from '../../core/i18n';
 import { publishDebug } from '../debug';
 import { getProgress, t } from '../store';
-import { PAINT, SYMBOL, THEME } from '../theme';
+import { THEME } from '../theme';
 import { drawChangeIcon } from '../changeIcon';
+import { drawWell } from '../tin';
 import { TIP_ART_WIDTH, drawTipArt, hasSharedArt } from '../tipArt';
-import { brownPixel, button, keyIcon, label, lockIcon, screenBackground } from '../ui';
+import { button, cellAt, keyIcon, label, lockIcon, screenBackground, tinAt } from '../ui';
+import { onScreen, openView, viewHeight } from '../view';
 
 /** Gap, in logical units, between the base dots and the "unlocked rule" dots. */
 const DOT_STEP = 32;
@@ -39,6 +41,7 @@ export class HowToScene extends Phaser.Scene {
   }
 
   create(data: { page?: number } = {}): void {
+    openView(this);
     const pages = howtoPages(getProgress().seenTips);
     const count = pages.length;
     this.count = count;
@@ -49,7 +52,7 @@ export class HowToScene extends Phaser.Scene {
     label(this, VIEW.width / 2, 110, t('howto.title'), THEME.type.lg);
 
     // Taller screens: the card grows a little, the text follows it and the button goes to the bottom edge (thumb).
-    const off = this.scale.height - VIEW.height; // extra height on tall screens
+    const off = viewHeight(this) - VIEW.height; // extra height on tall screens
     const g = this.add.graphics();
     g.fillStyle(THEME.paper, 1);
     g.fillRoundedRect(60, 190, VIEW.width - 120, 560 + off / 2, THEME.radius.panel);
@@ -126,7 +129,8 @@ export class HowToScene extends Phaser.Scene {
     }, { name: 'howto-next' });
     // Swipe or arrow keys move between pages; the dots are tappable too.
     this.input.on('pointerup', (p: Phaser.Input.Pointer) => {
-      this.go(pageAfterSwipe(page, p.x - p.downX, p.y - p.downY, count));
+      const at = onScreen(this, p);
+      this.go(pageAfterSwipe(page, at.x - at.downX, at.y - at.downY, count));
     });
     this.input.keyboard?.on('keydown-LEFT', () => this.go(page - 1));
     this.input.keyboard?.on('keydown-RIGHT', () => this.go(page + 1));
@@ -159,22 +163,12 @@ export class HowToScene extends Phaser.Scene {
 
   /** `color` null: a covered bucket, "?" on the cover colour. */
   private jar(g: Phaser.GameObjects.Graphics, x: number, y: number, color: number | null, size = 84): void {
-    g.fillStyle(color === null ? THEME.hidden : PAINT[color]!, 1);
-    g.fillRoundedRect(x - size / 2, y - size / 2, size, size, THEME.radius.jar);
-    g.lineStyle(3, THEME.ink, 1);
-    g.strokeRoundedRect(x - size / 2, y - size / 2, size, size, THEME.radius.jar);
-    label(this, x, y, color === null ? '?' : SYMBOL[color]!, size * (color === null ? 0.4 : 0.3), '#ffffff');
+    tinAt(this, g, () => {}, { x, y, size, color: color ?? RED, covered: color === null });
   }
 
-  private pixel(g: Phaser.GameObjects.Graphics, x: number, y: number, color: number, size = 90, half = 0, ghost = false): void {
-    g.fillStyle(THEME.emptyPixel, 1);
-    g.fillRoundedRect(x - size / 2, y - size / 2, size, size, THEME.radius.cell);
-    g.fillStyle(PAINT[color]!, half || ghost ? 0.3 : 1);
-    g.fillRoundedRect(x - size / 2, y - size / 2, size, size, THEME.radius.cell);
-    if (half) {
-      g.fillStyle(PAINT[half]!, 1);
-      g.fillTriangle(x - size / 2, y - size / 2, x + size / 2, y - size / 2, x - size / 2, y + size / 2);
-    }
+  /** A pixel of the picture: finished, or (`paint` given) with only that much of its colour. */
+  private pixel(g: Phaser.GameObjects.Graphics, x: number, y: number, color: number, size = 90, paint = color, signs = true): void {
+    cellAt(g, x, y, size, color, paint, signs);
   }
 
   private illustrate(g: Phaser.GameObjects.Graphics, page: number): void {
@@ -209,33 +203,28 @@ export class HowToScene extends Phaser.Scene {
       this.pixel(g, cx + 15, 360, BLUE, 80);
       label(this, cx + 85, 360, '=', THEME.type.lg);
       this.pixel(g, cx + 165, 360, BROWN, 80);
-      g.fillStyle(THEME.emptyPixel, 1);
-      g.fillRoundedRect(cx - 165, 485, 110, 110, THEME.radius.cell);
-      g.fillStyle(PAINT[BROWN]!, 0.3);
-      g.fillRoundedRect(cx - 145, 505, 70, 70, THEME.radius.cell);
-      brownPixel(g, cx - 165, 485, 110, 110, RED | YELLOW);
+      this.pixel(g, cx - 110, 540, BROWN, 110, RED | YELLOW);
       this.jar(g, cx + 20, 540, BLUE, 70);
       label(this, cx + 90, 540, '→', THEME.type.lg);
       this.pixel(g, cx + 170, 540, BROWN, 90);
     } else if (page === 4) {
       // Stones (#95, #147): the same two lanes as the in-game card, scaled up and centred on the card, which grows on
       // taller screens (create()).
-      const box = this.add.container(cx, 470 + (this.scale.height - VIEW.height) / 4);
+      const box = this.add.container(cx, 470 + (viewHeight(this) - VIEW.height) / 4);
       box.add(g);
       drawTipArt(this, g, (o) => box.add(o), 'stone', 0, -183, 4);
       box.setScale(Math.min(1.5, 540 / TIP_ART_WIDTH.stone));
     } else if (page === 5) {
       // A key pixel, then the padlocked pixel it opens.
-      this.pixel(g, cx - 150, 420, YELLOW);
+      this.pixel(g, cx - 150, 420, YELLOW, 90, YELLOW, false);
       keyIcon(g, cx - 150, 420, 70);
       label(this, cx - 30, 420, '→', THEME.type.xl);
-      this.pixel(g, cx + 110, 420, RED, 90, 0, true);
+      this.pixel(g, cx + 110, 420, RED, 90, 0, false);
       lockIcon(g, cx + 110, 420, 64);
     } else if (page === 2) {
       // Waiting slots, one free.
       for (let i = 0; i < 3; i++) {
-        g.lineStyle(3, THEME.ink, 0.3);
-        g.strokeRoundedRect(cx - 105 + i * 105 - 42, 380, 84, 84, THEME.radius.jar);
+        drawWell(g, cx - 105 + i * 105, 422, 92);
       }
       this.jar(g, cx - 105, 422, YELLOW);
       this.jar(g, cx, 422, BLUE);

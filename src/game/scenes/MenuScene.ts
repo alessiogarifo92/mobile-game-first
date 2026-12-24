@@ -1,362 +1,284 @@
 import Phaser from 'phaser';
-import { COLOR_CODES } from '../../core/colors';
-import { LANGUAGES, LANGUAGE_NAMES } from '../../core/i18n';
-import { VIEW } from '../../core/layout';
+import { BLUE, RED, YELLOW } from '../../core/colors';
 import {
-  HEADER_MIN_SIZE, HEADER_TEXT_GAP, MAP, clampScroll, computeMapLayout, currentLevel, fitHeaderTitle, inertia, keyScrollDelta, mapTapTarget, placeNodeLabel, scrollToLevel, type MapLayout,
-} from '../../core/mapLayout';
-import { moreLevelsComing, stageInfo } from '../../core/stages';
+  freePlace, gestureOf, hangLevels, keyRoom, mapRoom, roomLayout, roomTargets, roomView, roomsOf, tapAt, todayLevel, wheelStep,
+  type RoomLayout, type RoomTap, type RoomView, type TapTarget,
+} from '../../core/gallery';
+import { LANGUAGES, LANGUAGE_NAMES } from '../../core/i18n';
+import { VIEW, type Rect } from '../../core/layout';
+import { REDUCED_MOTION_QUERY, prefersReducedMotion } from '../../core/motion';
 import { needsMapHint } from '../../core/onboarding';
-import { mapUniverse } from '../../core/universeMenu';
-import { universeLevels, universeOfStage } from '../../core/universes';
+import { moreLevelsComing, stageInfo } from '../../core/stages';
+import { universeOfStage } from '../../core/universes';
 import { sfx } from '../audio';
 import { publishDebug } from '../debug';
-import { REDUCED_MOTION_QUERY, prefersReducedMotion } from '../../core/motion';
-import { LEVELS, STAGES, UNIVERSES, canOpen, getProgress, levelTitle, markOf, markTip, resetTips, setLanguage, setSound, stageTitle, t, universeTitle } from '../store';
-import { PAINT, THEME } from '../theme';
-import { button, label, progressBar } from '../ui';
+import { drawDoor, drawEasel, drawPainting, drawPill, drawRoundButton, drawTable, drawTurnedCanvas, fitText } from '../gallery';
+import { LEVELS, STAGES, canOpen, getProgress, levelTitle, markOf, markTip, resetTips, setLanguage, setSound, stageTitle, t } from '../store';
+import { THEME } from '../theme';
+import { drawTin } from '../tin';
+import { button, label, lockIcon, screenBackground } from '../ui';
+import { onScreen, openView, viewHeight } from '../view';
 
-/** Most frequent target colour of a level, used to paint its node on the map once completed. */
-function dominantColor(targets: number[]): number {
-  const counts = new Map<number, number>();
-  for (const c of targets) if (c) counts.set(c, (counts.get(c) ?? 0) + 1);
-  return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]![0];
-}
+const KEYS = ['UP', 'DOWN', 'LEFT', 'RIGHT', 'PAGE_UP', 'PAGE_DOWN', 'HOME', 'END'] as const;
 
-const DRAG_THRESHOLD = 12;
-/** Universe button in the title bar, under the game title (inside MAP.barHeight). */
-const UNIVERSE_BAR = { y: 186, w: 600, h: 72 } as const;
-/** Half-diagonal of the "hard" diamond on a map node (#73) and of its paper edge. */
-const HARD_MARK = { radius: 13, edge: 17 } as const;
-/** Smallest font the current level's name shrinks to before it is cut (#277), as for the stage headers. */
-const NODE_LABEL_MIN_SIZE = HEADER_MIN_SIZE;
-
-/** Scrolling map of one universe: one section per stage, a fixed title bar with the universe's progress, settings panel. */
+/**
+ * The map (#312): one room of the gallery per screen, its ten levels hung on the wall and today's level on the easel.
+ * Doors, a sideways swipe, the wheel and the arrow keys lead to the next room; the plan button to the whole museum.
+ */
 export class MenuScene extends Phaser.Scene {
-  private layout!: MapLayout;
-  private scroll = 0;
-  private velocity = 0;
-  private dragging = false;
-  private dragMoved = false;
-  private lastY = 0;
-  private lastT = 0;
-  private bar!: Phaser.GameObjects.Container;
-  /** Map labels created on first view and hidden when off screen: keeps draw calls to what is visible. */
-  private cullable: { y: number; make: () => Phaser.GameObjects.Text; text?: Phaser.GameObjects.Text }[] = [];
+  private room!: RoomView;
+  private layout!: RoomLayout;
+  private targets: TapTarget[] = [];
+  /** A finger went down on the map and has not come up yet. */
+  private pressed = false;
+  /** When the wheel last changed room: it survives the restart, so one spin does not run through the universe. */
+  private lastWheel = -Infinity;
   private settings: Phaser.GameObjects.Container | null = null;
-  /** First-launch pointer at the open level (#190); null once a level was entered. */
+  /** First-launch pointer at today's level (#190); null once a level was entered. */
   private hint: { levelId: number; x: number; y: number; animated: boolean } | null = null;
   private settingsButtons: Record<string, { x: number; y: number }> = {};
-  /** The universe on the map (#91): its levels only, at most 100 nodes. */
-  private universe = 1;
-  /** Bounds of the current level's name once drawn (#277), for the e2e checks. */
+  /** Bounds of today's name on its card (#277), for the e2e checks. */
   private currentLabel: { id: number; text: string; fontSize: number; left: number; right: number; top: number; bottom: number } | null = null;
 
   constructor() {
     super('menu');
   }
 
-  relayoutData(): { settings: boolean; scroll: number; universe: number } {
-    return { settings: !!this.settings, scroll: this.scroll, universe: this.universe };
+  relayoutData(): { settings: boolean; stage: number } {
+    return { settings: !!this.settings, stage: this.room.stage };
   }
 
-  /** The last universe with levels is being built: the map says more levels are coming above its top node. */
+  private get universe(): number {
+    return universeOfStage(this.room.stage);
+  }
+
+  /** The last universe with levels is being built: its last room says more levels are coming. */
   private get comingSoon(): boolean {
     return this.universe === universeOfStage(LEVELS.at(-1)?.stage ?? 1) && moreLevelsComing(STAGES);
   }
 
   private get viewHeight(): number {
-    return this.scale.height;
+    return viewHeight(this);
   }
 
-  create(data: { settings?: boolean; scroll?: number; universe?: number } = {}): void {
+  /** Opens on the room asked for (a door, the plan, the album) if its universe is open, else where the player is. */
+  create(data: { settings?: boolean; stage?: number; universe?: number } = {}): void {
+    openView(this);
+    // Phaser keeps the data of the last start: without this, coming back from a level would show the last room visited.
+    this.scene.settings.data = {};
     const progress = getProgress();
     sfx.enabled = progress.sound;
     this.settings = null;
-    this.velocity = 0;
-    this.dragging = false;
-    // The map opens on the universe asked for (the selector) if it is open, else where the player is.
-    this.universe = mapUniverse(LEVELS, progress, data.universe);
-    const ids = new Set(universeLevels(LEVELS, this.universe));
-    const shown = LEVELS.filter((l) => ids.has(l.id));
-    this.layout = computeMapLayout(shown.map((l) => ({ id: l.id, stage: l.stage, boss: l.boss })), VIEW.width, this.viewHeight);
-    const current = currentLevel(progress.unlocked, progress.completed, LEVELS.length);
-    this.scroll = clampScroll(data.scroll ?? scrollToLevel(this.layout, current, this.viewHeight), this.layout, this.viewHeight);
-
-    this.cameras.main.setBackgroundColor(THEME.bg);
-    this.cullable = [];
-    this.drawPath();
-    this.drawHeaders(progress.completed);
+    this.pressed = false;
     this.hint = null;
     this.currentLabel = null;
-    this.drawNodes(progress.completed, progress.unlocked, current);
-    if (needsMapHint(progress.completed, progress.seenTips)) this.drawHint(current);
-    if (this.comingSoon) {
-      const top = this.layout.nodes.at(-1);
-      if (top) label(this, VIEW.width / 2, top.y - 90, t('map.comingSoon'), THEME.type.sm, THEME.subCss, false);
-    }
-    this.createBar();
-    this.createDrag();
-    this.applyScroll();
+    this.room = roomView(LEVELS, progress, mapRoom(LEVELS, progress, data));
+    this.layout = roomLayout(this.viewHeight);
+    this.targets = roomTargets(this.layout, this.room, this.viewHeight, canOpen, todayLevel(LEVELS, progress));
+
+    screenBackground(this, THEME.wall);
+    this.drawWall(progress.completed);
+    this.drawTableTop();
+    this.drawDoors();
+    this.drawHeader();
+    if (this.room.today !== null && needsMapHint(progress.completed, progress.seenTips)) this.drawHint(this.room.today);
+    this.createInput();
     if (data.settings) this.openSettings();
     this.publish();
   }
 
   // ---------- drawing ----------
 
-  private drawPath(): void {
-    const path = this.add.graphics();
-    path.lineStyle(18, THEME.belt, 1);
-    path.beginPath();
-    this.layout.nodes.forEach((n, i) => (i === 0 ? path.moveTo(n.x, n.y) : path.lineTo(n.x, n.y)));
-    path.strokePath();
-  }
-
-  /** Registers a label that is only created while its row is on (or near) the screen. */
-  private lazy(y: number, make: () => Phaser.GameObjects.Text): void {
-    this.cullable.push({ y, make });
-  }
-
-  private drawHeaders(completed: readonly number[]): void {
+  private drawHeader(): void {
+    const { layout, room } = this;
     const g = this.add.graphics();
-    for (const h of this.layout.headers) {
-      const info = stageInfo(STAGES, h.stage);
-      const done = LEVELS.filter((l) => l.stage === h.stage && completed.includes(l.id)).length;
-      g.fillStyle(PAINT[info?.color ?? 1]!, 1);
-      g.fillRoundedRect(80, h.y - 34, VIEW.width - 160, 68, 34);
-      const counter = `${t('map.progress', { done, total: h.count })}  ▸`;
-      const title = `${t('map.stage', { n: h.stage })} · ${info ? stageTitle(info.key) : ''}`;
-      this.lazy(h.y, () => {
-        // The title yields to the counter: it shrinks, then is cut with an ellipsis, so the two never touch (#160).
-        const probe = label(this, 0, 0, counter, THEME.type.sm, '#ffffff');
-        const counterWidth = probe.width;
-        probe.destroy();
-        const available = VIEW.width - 240 - counterWidth - HEADER_TEXT_GAP;
-        const text = label(this, 120, h.y, title, THEME.type.sm, '#ffffff').setOrigin(0, 0.5);
-        const fit = fitHeaderTitle(title, THEME.type.sm, HEADER_MIN_SIZE, available, (s, size) => text.setFontSize(size).setText(s).width);
-        return text.setFontSize(fit.fontSize).setText(fit.text);
-      });
-      this.lazy(h.y, () => label(this, VIEW.width - 120, h.y, counter, THEME.type.sm, '#ffffff').setOrigin(1, 0.5));
-    }
+    drawRoundButton(g, layout.planButton, layout.buttonRadius, 'plan');
+    drawRoundButton(g, layout.settingsButton, layout.buttonRadius, 'settings');
+    const info = stageInfo(STAGES, room.stage);
+    const title = label(this, VIEW.width / 2, layout.titleY, t('map.room', { n: room.room, name: info ? stageTitle(info.key) : '' }), THEME.type.lg);
+    fitText(title, THEME.type.lg, layout.titleWidth);
+    const count = t(room.painted === 1 ? 'map.hungOne' : 'map.hung', { done: room.painted, total: room.ids.length });
+    label(this, VIEW.width / 2, layout.countY, count, THEME.type.sm, THEME.subCss);
   }
 
-  /** The whole map shares a few Graphics and one tap handler instead of one object and one zone per node. */
-  private drawNodes(completed: readonly number[], unlocked: number, current: number): void {
+  /** The paintings, the canvases still turned to the wall and, in the player's room, the easel. Nothing here ever moves. */
+  private drawWall(completed: readonly number[]): void {
     const g = this.add.graphics();
-    for (const n of this.layout.nodes) {
-      const level = LEVELS[n.id - 1]!;
-      const done = completed.includes(n.id);
-      const open = n.id <= unlocked;
-      const isCurrent = n.id === current && !done;
-      const r = isCurrent ? n.r + 4 : n.r;
-      // The current node pulses, so it lives in its own Graphics.
-      const target = isCurrent ? this.add.graphics() : g;
-      target.fillStyle(done ? PAINT[dominantColor(level.targets)]! : isCurrent ? THEME.paper : THEME.emptyPixel, 1);
-      target.fillCircle(n.x, n.y, r);
-      target.lineStyle(isCurrent ? 6 : 3, THEME.ink, open ? 1 : 0.3);
-      target.strokeCircle(n.x, n.y, r);
-      // #73: a hard level carries a diamond on the lower right of its ring: a shape, drawn in the same Graphics as the
-      // node (no object or draw call per node, nothing for the culling to track). A boss keeps its star; a locked node fades it.
-      if (markOf(n.id) === 'hard') this.drawHardMark(target, n.x + n.r * 0.78, n.y + n.r * 0.78, open ? 1 : 0.3);
-      if (n.boss) this.lazy(n.y, () => label(this, n.x, n.y - r - 18, '★', THEME.type.md, open ? THEME.inkCss : THEME.subCss));
-      this.lazy(n.y, () => label(this, n.x, n.y, String(n.id), isCurrent ? THEME.type.md : THEME.type.sm, done ? '#ffffff' : THEME.inkCss)
-        .setAlpha(open ? 1 : 0.35));
-      if (isCurrent) {
-        // #277: the name starts past the ring and grows away from it; a long one shrinks, then is cut, before the edge.
-        this.lazy(n.y, () => {
-          const text = label(this, 0, n.y, '', THEME.type.sm, THEME.inkCss);
-          const fit = placeNodeLabel(n.x, r + 3, VIEW.width, levelTitle(n.id), THEME.type.sm, NODE_LABEL_MIN_SIZE,
-            (s, size) => text.setFontSize(size).setText(s).width);
-          text.setFontSize(fit.fontSize).setText(fit.text).setOrigin(fit.originX, 0.5).setX(fit.x);
-          const b = text.getBounds();
-          this.currentLabel = { id: n.id, text: fit.text, fontSize: fit.fontSize, left: b.left, right: b.right, top: b.top, bottom: b.bottom };
-          return text;
-        });
-        if (!this.reducedMotion()) this.tweens.add({ targets: target, alpha: 0.75, duration: 700, yoyo: true, repeat: -1 });
+    for (const { id, rect } of hangLevels(this.layout, this.room)) {
+      const level = LEVELS[id - 1]!;
+      if (id === this.room.today) this.drawToday(g, id);
+      else if (completed.includes(id)) drawPainting(g, level, rect);
+      else {
+        const open = canOpen(id);
+        drawTurnedCanvas(g, rect, { boss: !!level.boss, hard: markOf(id) === 'hard', open });
+        label(this, rect.x + rect.w / 2, rect.y + rect.h / 2, String(id), THEME.type.sm, open ? THEME.inkCss : THEME.subCss);
       }
     }
+    const last = this.room.next === null && this.comingSoon ? freePlace(this.layout, this.room) : null;
+    if (last) {
+      label(this, last.x + last.w / 2, last.y + last.h / 2, t('map.comingSoon'), THEME.type.xs, THEME.subCss, false).setWordWrapWidth(last.w);
+    }
   }
 
-  /** The "hard" diamond: ink with a paper edge, so it stays apart from the ring and the path. */
-  private drawHardMark(g: Phaser.GameObjects.Graphics, x: number, y: number, alpha: number): void {
-    const diamond = (r: number, color: number) => {
-      g.fillStyle(color, alpha);
-      g.fillTriangle(x - r, y, x, y - r, x + r, y);
-      g.fillTriangle(x - r, y, x, y + r, x + r, y);
+  private drawToday(g: Phaser.GameObjects.Graphics, id: number): void {
+    const { easel } = this.layout;
+    const mid = easel.card.x + easel.card.w / 2;
+    // The card takes the width of the name, between its own size and the easel's; a longer name shrinks, then is cut (#277).
+    const name = label(this, mid, easel.card.y + easel.card.h * 0.35, levelTitle(id), THEME.type.md).setDepth(1);
+    const margin = THEME.space.md;
+    const width = Phaser.Math.Clamp(name.width + margin, easel.minCardWidth, easel.card.w);
+    const fontSize = parseInt(String(fitText(name, THEME.type.md, width - margin).style.fontSize), 10);
+    drawEasel(g, LEVELS[id - 1]!, easel, width);
+    label(this, mid, easel.card.y + easel.card.h * 0.76, t(markOf(id) === 'hard' ? 'map.paintingHard' : 'map.painting', { n: id }), THEME.type.xs, THEME.subCss).setDepth(1);
+    const b = name.getBounds();
+    this.currentLabel = { id, text: name.text, fontSize, left: b.left, right: b.right, top: b.top, bottom: b.bottom };
+  }
+
+  private drawDoors(): void {
+    const g = this.add.graphics();
+    const door = (rect: Rect, side: 'prev' | 'next') => {
+      drawDoor(g, rect, side);
+      // The name takes the tab from its arrow to its edge.
+      const visible = side === 'prev' ? rect.x + rect.w : VIEW.width - rect.x;
+      const from = 38, to = visible - THEME.space.xs;
+      const x = (from + to) / 2;
+      const n = this.room.room + (side === 'prev' ? -1 : 1);
+      const name = label(this, side === 'prev' ? x : VIEW.width - x, rect.y + rect.h / 2, t('map.roomShort', { n }), THEME.type.sm);
+      fitText(name, THEME.type.sm, to - from);
     };
-    diamond(HARD_MARK.edge, THEME.paper);
-    diamond(HARD_MARK.radius, THEME.ink);
+    if (this.room.prev !== null) door(this.layout.prevDoor, 'prev');
+    if (this.room.next !== null) door(this.layout.nextDoor, 'next');
+  }
+
+  /** The table: what today's picture is painted with, or what this room is, and the way to today's picture. */
+  private drawTableTop(): void {
+    const { layout, room } = this;
+    const { rowY, tin, mainButton } = layout;
+    const left = mainButton.x;
+    const g = this.add.graphics();
+    drawTable(g, layout.tableY, this.viewHeight);
+    const two = (first: string, second: string, width: number) => {
+      const above = label(this, left, rowY - 18, first, THEME.type.sm).setOrigin(0, 0.5);
+      const below = label(this, left, rowY + 18, second, THEME.type.xs, THEME.tableCss).setOrigin(0, 0.5);
+      fitText(above, THEME.type.sm, width);
+      fitText(below, THEME.type.xs, width);
+    };
+    if (room.today !== null) {
+      const { targets } = LEVELS[room.today - 1]!;
+      const used = [RED, YELLOW, BLUE].filter((c) => targets.some((target) => (target & c) !== 0));
+      const first = tin.right - (used.length - 1) * tin.step;
+      two(t('map.todayUse'), t(`map.colours.${used.length as 1 | 2 | 3}`), first - tin.size / 2 - left - THEME.space.sm);
+      used.forEach((color, i) => drawTin(g, { x: first + i * tin.step, y: rowY, size: tin.size, color }));
+    } else if (room.state === 'finished') {
+      two(t('map.finished'), t('map.repaint'), layout.albumButton.x - left - THEME.space.sm);
+      drawPill(this, g, layout.albumButton, t('win.album'), false);
+    } else if (room.state === 'open') {
+      two(t('map.open'), t('map.pick'), mainButton.w);
+    } else {
+      lockIcon(g, left + 30, rowY, 52);
+      fitText(label(this, left + 74, rowY, t('universe.locked', { n: room.unlockLevel }), THEME.type.sm).setOrigin(0, 0.5), THEME.type.sm, mainButton.w - 74);
+    }
+    if (this.targets.some(({ tap }) => tap.kind === 'today')) {
+      drawPill(this, g, mainButton, t(room.today !== null ? 'map.paint' : 'map.toToday'), true);
+    }
   }
 
   /**
-   * First launch only (#190): an ink arrow over the open level and a paper tag saying what to do.
-   * It bobs toward the node; with reduced motion it stays still. Gone once a level is opened.
+   * First launch only (#190): a paper tag and an ink arrow over the easel say what to do. They bob three times above
+   * the canvas, never over it, then rest; with reduced motion they stay still. Gone once a level is opened.
    */
   private drawHint(levelId: number): void {
-    const n = this.layout.nodes.find((node) => node.id === levelId);
-    if (!n) return;
+    const { canvas } = this.layout.easel;
     const animated = !this.reducedMotion();
-    const tip = n.y - n.r - THEME.space.md; // arrow tip, just above the node's ring
-    const arrow = this.add.graphics();
-    arrow.fillStyle(THEME.ink, 1);
-    arrow.fillTriangle(n.x - 22, tip - 30, n.x + 22, tip - 30, n.x, tip);
-    arrow.fillRoundedRect(n.x - 7, tip - 62, 14, 36, 7);
-    const text = label(this, 0, 0, t('map.startHere'), THEME.type.sm, THEME.inkCss);
-    const w = text.width + THEME.space.lg * 2;
-    const h = THEME.type.sm + THEME.space.md;
-    const cy = tip - 62 - THEME.space.xs - h / 2;
-    const cx = Phaser.Math.Clamp(n.x, w / 2 + THEME.space.sm, VIEW.width - w / 2 - THEME.space.sm);
-    const pill = this.add.graphics();
-    pill.fillStyle(THEME.paper, 1);
-    pill.fillRoundedRect(cx - w / 2, cy - h / 2, w, h, h / 2);
-    pill.lineStyle(4, THEME.ink, 1);
-    pill.strokeRoundedRect(cx - w / 2, cy - h / 2, w, h, h / 2);
-    text.setPosition(cx, cy).setDepth(1);
-    if (animated) this.tweens.add({ targets: [arrow, pill, text], y: '+=12', duration: 600, ease: 'Sine.inOut', yoyo: true, repeat: -1 });
-    this.hint = { levelId, x: n.x, y: tip, animated };
+    const x = canvas.x + canvas.w / 2;
+    const tip = canvas.y - THEME.space.xs;
+    const text = label(this, 0, 0, t('map.startHere'), THEME.type.xs).setDepth(3);
+    const w = text.width + THEME.space.md, h = 52;
+    const cy = tip - 26 - h / 2;
+    // The tag leans left: the canvas on the right of the easel hangs lower than the one on its left.
+    const cx = x + 79 - w / 2;
+    text.setPosition(cx, cy);
+    const g = this.add.graphics().setDepth(2);
+    g.fillStyle(THEME.ink, 1);
+    g.fillTriangle(x - 20, tip - 28, x + 20, tip - 28, x, tip);
+    g.fillStyle(THEME.paper, 1);
+    g.fillRoundedRect(cx - w / 2, cy - h / 2, w, h, h / 2);
+    g.lineStyle(3, THEME.beltDark, 1);
+    g.strokeRoundedRect(cx - w / 2, cy - h / 2, w, h, h / 2);
+    if (animated) this.tweens.add({ targets: [g, text], y: '-=10', duration: 600, ease: 'Sine.inOut', yoyo: true, repeat: THEME.motion.pointer.times - 1 });
+    this.hint = { levelId, x, y: tip, animated };
   }
 
-  /** The system asks for less motion: the map's pulses and the first-launch pointer then stay still. */
+  /** The system asks for less motion: the first-launch pointer then stays still. */
   private reducedMotion(): boolean {
     return prefersReducedMotion(typeof window !== 'undefined' ? window.matchMedia?.(REDUCED_MOTION_QUERY) : null);
   }
 
-  /** Creates labels that came into view and hides the ones that left it. */
-  private cull(): void {
-    const margin = 140;
-    const top = this.scroll - margin;
-    const bottom = this.scroll + this.viewHeight + margin;
-    for (const item of this.cullable) {
-      const visible = item.y >= top && item.y <= bottom;
-      if (visible && !item.text) item.text = item.make();
-      item.text?.setVisible(visible);
-    }
-  }
+  // ---------- taps, swipes, wheel, keys ----------
 
-  /** A tap (touch that did not turn into a drag) on a level node or on a stage band. */
-  private tapAt(x: number, worldY: number): void {
-    if (this.settings) return;
-    const target = mapTapTarget(this.layout, getProgress().unlocked, x, worldY);
-    if (target?.kind === 'level' && canOpen(target.id)) {
-      sfx.unlock();
-      if (this.hint) markTip('map');
-      this.scene.start('play', { levelId: target.id });
-    } else if (target?.kind === 'stage') {
-      this.scene.start('album', { stage: target.stage });
-    }
-  }
-
-  /** Title bar that stays put while the map scrolls under it (re-positioned every frame). */
-  private createBar(): void {
-    const bg = this.add.rectangle(0, 0, VIEW.width, MAP.barHeight, THEME.bg).setOrigin(0);
-    const title = label(this, VIEW.width / 2, 110, t('app.title'), THEME.type.xl);
-    const gear = button(this, VIEW.width - 70, 50, 84, 64, '⚙', () => this.openSettings(), {
-      fill: THEME.belt, color: THEME.inkCss, name: 'settings',
+  /** One handler for the whole room: a swipe that ends over a painting or a door must not count as a tap on it. */
+  private createInput(): void {
+    this.input.on('pointerdown', () => {
+      this.pressed = !this.settings;
     });
-    this.bar = this.add.container(0, 0, [bg, title, ...this.universeBar(), gear]).setDepth(5);
-  }
-
-  /** Universe name and x/100 under the title; a tap opens the universe selector. */
-  private universeBar(): Phaser.GameObjects.GameObject[] {
-    const { completed } = getProgress();
-    const ids = universeLevels(LEVELS, this.universe);
-    const done = ids.filter((id) => completed.includes(id)).length;
-    const info = UNIVERSES.find((u) => u.id === this.universe);
-    const { y, w, h } = UNIVERSE_BAR;
-    const x = (VIEW.width - w) / 2;
-    const g = this.add.graphics();
-    g.fillStyle(THEME.paper, 1);
-    g.fillRoundedRect(x, y - h / 2, w, h, h / 2);
-    g.lineStyle(3, THEME.belt, 1);
-    g.strokeRoundedRect(x, y - h / 2, w, h, h / 2);
-    progressBar(g, x + 24, y + 10, w - 48, 10, done / Math.max(1, ids.length), info ? PAINT[COLOR_CODES[info.color]!]! : THEME.ink);
-    const name = label(this, x + 28, y - 10, `${universeTitle(this.universe)}  ▾`, THEME.type.xs).setOrigin(0, 0.5);
-    const count = label(this, x + w - 28, y - 10, t('map.progress', { done, total: ids.length }), THEME.type.xs, THEME.subCss).setOrigin(1, 0.5);
-    const zone = this.add.zone(VIEW.width / 2, y, w, Math.max(h, 88)).setInteractive({ useHandCursor: true });
-    zone.on('pointerup', (_p: Phaser.Input.Pointer, _x: number, _y: number, e: Phaser.Types.Input.EventData) => {
-      e.stopPropagation();
-      if (!this.settings) this.scene.start('universes');
-    });
-    return [g, name, count, zone];
-  }
-
-  // ---------- scrolling ----------
-
-  private createDrag(): void {
-    this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
-      if (this.settings || p.y < MAP.barHeight) return;
-      this.dragging = true;
-      this.dragMoved = false;
-      this.velocity = 0;
-      this.lastY = p.y;
-      this.lastT = p.event.timeStamp || this.time.now;
-    });
+    const release = (p: Phaser.Input.Pointer) => {
+      if (!this.pressed || this.settings) return;
+      this.pressed = false;
+      const { x, y, downX, downY } = onScreen(this, p);
+      const gesture = gestureOf(x - downX, y - downY);
+      if (gesture === 'tap') this.act(tapAt(this.targets, x, y));
+      else if (gesture) this.goTo(gesture === 'next' ? this.room.next : this.room.prev);
+    };
+    this.input.on('pointerup', release);
+    this.input.on('pointerupoutside', release);
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
-      if (!this.dragging || !p.isDown) return;
-      const dy = p.y - this.lastY;
-      if (Math.abs(p.y - p.downY) > DRAG_THRESHOLD) this.dragMoved = true;
-      const now = p.event.timeStamp || this.time.now;
-      const dt = Math.max(1, now - this.lastT);
-      this.scroll = clampScroll(this.scroll - dy, this.layout, this.viewHeight);
-      this.velocity = -dy / dt;
-      this.lastY = p.y;
-      this.lastT = now;
-      this.applyScroll();
+      const { x, y } = onScreen(this, p);
+      this.input.setDefaultCursor(!this.settings && tapAt(this.targets, x, y) ? 'pointer' : '');
     });
-    this.input.on('pointerup', (p: Phaser.Input.Pointer) => {
-      const tapped = this.dragging && !this.dragMoved;
-      this.endDrag();
-      if (tapped) this.tapAt(p.x, p.worldY);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.input.setDefaultCursor(''));
+    // Desktop / PWA: the wheel and the keyboard walk through the rooms too.
+    this.input.on('wheel', (_p: Phaser.Input.Pointer, _o: unknown, dx: number, dy: number) => {
+      const now = performance.now();
+      const step = wheelStep(dx, dy, now, this.lastWheel);
+      if (step === 0 || this.settings) return;
+      this.lastWheel = now;
+      this.goTo(step === 1 ? this.room.next : this.room.prev);
     });
-    this.input.on('pointerupoutside', () => this.endDrag());
-    // Desktop / PWA: mouse wheel and keyboard scroll the map too.
-    this.input.on('wheel', (_p: Phaser.Input.Pointer, _o: unknown, _dx: number, dy: number) => this.scrollBy(dy));
-    for (const key of ['UP', 'DOWN', 'PAGE_UP', 'PAGE_DOWN', 'HOME', 'END']) {
-      this.input.keyboard?.on(`keydown-${key}`, () => this.scrollBy(keyScrollDelta(key, this.viewHeight) ?? 0));
+    for (const key of KEYS) {
+      this.input.keyboard?.on(`keydown-${key}`, () => this.goTo(keyRoom(key, this.room.stage, roomsOf(LEVELS, this.universe))));
     }
   }
 
-  private scrollBy(dy: number): void {
-    if (this.settings) return;
-    this.velocity = 0;
-    this.scroll = clampScroll(this.scroll + dy, this.layout, this.viewHeight);
-    this.applyScroll();
-    this.publish();
+  private goTo(stage: number | null): void {
+    if (stage !== null && !this.settings) this.scene.restart({ stage });
   }
 
-  private endDrag(): void {
-    if (!this.dragging) return;
-    this.dragging = false;
-    if (!this.dragMoved) this.velocity = 0;
-    this.publish();
+  private act(tap: RoomTap | null): void {
+    if (!tap) return;
+    const today = todayLevel(LEVELS, getProgress());
+    if (tap.kind === 'level') this.play(tap.id);
+    else if (tap.kind === 'room') this.goTo(tap.stage);
+    else if (tap.kind === 'plan') this.scene.start('universes', { stage: this.room.stage });
+    else if (tap.kind === 'settings') this.openSettings();
+    else if (tap.kind === 'album') this.scene.start('album', { stage: this.room.stage });
+    else if (today !== null && today === this.room.today) this.play(today);
+    else this.scene.restart({});
   }
 
-  private applyScroll(): void {
-    this.cameras.main.setScroll(0, this.scroll);
-    this.bar.setY(this.scroll);
-    this.cull();
-  }
-
-  update(_time: number, delta: number): void {
-    // The scene's pointerup is not delivered when the finger lifts over an interactive zone,
-    // so a drag also ends whenever no pointer is down any more.
-    if (this.dragging && !this.input.activePointer.isDown) this.endDrag();
-    if (this.dragging || this.velocity === 0 || this.settings) return;
-    const next = inertia(this.scroll, this.velocity, Math.min(delta, 50), this.layout, this.viewHeight);
-    this.scroll = next.scroll;
-    this.velocity = next.velocity;
-    this.applyScroll();
-    if (this.velocity === 0) this.publish();
+  private play(levelId: number): void {
+    if (!canOpen(levelId)) return;
+    sfx.unlock();
+    if (this.hint) markTip('map');
+    this.scene.start('play', { levelId });
   }
 
   // ---------- settings ----------
 
   private openSettings(): void {
     if (this.settings) return;
-    this.velocity = 0;
     const progress = getProgress();
     // Panel coordinates are the usual 720×1280 logical ones, centred on the visible screen.
-    const originY = this.scroll + (this.viewHeight - VIEW.height) / 2;
+    const originY = (this.viewHeight - VIEW.height) / 2;
     const shade = this.add.rectangle(0, -(this.viewHeight - VIEW.height) / 2, VIEW.width, this.viewHeight, THEME.ink, 0.45)
       .setOrigin(0).setInteractive();
     const g = this.add.graphics();
@@ -376,7 +298,7 @@ export class MenuScene extends Phaser.Scene {
       }));
     };
     // Re-entering the scene with the panel open applies a language change to every label at once.
-    const reopen = () => this.scene.restart({ settings: true, scroll: this.scroll });
+    const reopen = () => this.scene.restart({ settings: true, stage: this.room.stage });
 
     c.add(label(this, VIEW.width / 2, y0 + 150, t('settings.language'), THEME.type.sm, THEME.subCss));
     LANGUAGES.forEach((lang, i) => {
@@ -411,22 +333,42 @@ export class MenuScene extends Phaser.Scene {
   }
 
   private publish(): void {
+    const progress = getProgress();
+    const rooms = roomsOf(LEVELS, this.universe).map((stage) => roomView(LEVELS, progress, stage));
+    const centre = (r: Rect) => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
+    const at = (kind: RoomTap['kind']) => {
+      const target = this.targets.find(({ tap }) => tap.kind === kind);
+      return target ? centre(target.rect) : null;
+    };
+    const door = (stage: number | null) => {
+      const target = this.targets.find(({ tap }) => tap.kind === 'room' && tap.stage === stage);
+      return target ? centre(target.rect) : null;
+    };
     publishDebug({
       scene: 'menu',
-      nodes: this.layout.nodes.map((n) => ({ id: n.id, x: n.x, y: n.y, unlocked: n.id <= getProgress().unlocked, boss: !!n.boss, mark: markOf(n.id) })),
-      headers: this.layout.headers,
+      // Every level of the universe, each where it hangs in its own room (`stage`); only `stage`'s room is on screen.
+      nodes: rooms.flatMap((room) => hangLevels(this.layout, room).map(({ id, rect }) => ({
+        id, stage: room.stage, ...centre(rect), unlocked: id <= progress.unlocked, boss: !!LEVELS[id - 1]!.boss, mark: markOf(id),
+      }))),
+      headers: rooms.map((room) => ({ stage: room.stage, count: room.ids.length })),
       comingSoon: this.comingSoon,
       universe: this.universe,
-      universeButton: { x: VIEW.width / 2, y: this.scroll + UNIVERSE_BAR.y },
-      scrollY: this.scroll,
-      // True while the map still glides after a drag: scrollY is only republished when it stops.
-      scrolling: this.velocity !== 0,
+      stage: this.room.stage,
+      roomState: this.room.state,
+      painted: this.room.painted,
+      today: this.room.today,
+      targets: this.targets.map(({ tap, rect }) => ({ ...tap, ...rect })),
+      doors: { prev: door(this.room.prev), next: door(this.room.next) },
+      planButton: at('plan'),
+      todayButton: at('today'),
+      albumButton: at('album'),
+      easel: this.room.today !== null ? this.layout.easel.canvas : null,
+      scrollY: 0,
       viewHeight: this.viewHeight,
-      barHeight: MAP.barHeight,
       settingsOpen: !!this.settings,
       settingsButtons: this.settings ? this.settingsButtons : {},
-      language: getProgress().language,
-      settingsButton: { x: VIEW.width - 70, y: this.scroll + 50 },
+      language: progress.language,
+      settingsButton: this.layout.settingsButton,
       mapHint: this.hint,
       currentLabel: this.currentLabel,
     });

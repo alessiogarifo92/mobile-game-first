@@ -5,7 +5,7 @@ import { STAGE_SPECS } from '../scripts/stages';
 describe('i18n', () => {
   it('defaults to English', () => {
     expect(DEFAULT_LANGUAGE).toBe('en');
-    expect(translate('en', 'win.next')).toBe('Next');
+    expect(translate('en', 'win.next')).toBe('Next painting');
   });
 
   it('every language has exactly the English keys, none empty', () => {
@@ -19,16 +19,16 @@ describe('i18n', () => {
   });
 
   it('translates to Italian', () => {
-    expect(translate('it', 'win.next')).toBe('Avanti');
+    expect(translate('it', 'win.next')).toBe('Prossimo quadro');
   });
 
   it('fills placeholders and leaves unknown ones visible', () => {
-    expect(translate('en', 'win.summary', { name: 'Heart', moves: 4 })).toBe('"Heart" painted in 4 moves');
+    expect(translate('en', 'win.line', { colours: 'two colours', moves: 4 })).toBe('two colours, 4 moves');
     expect(translate('en', 'level.title')).toBe('Level {n}');
   });
 
   it('falls back to English for unknown languages and to the key for unknown keys', () => {
-    expect(translate('fr', 'win.next')).toBe('Next');
+    expect(translate('fr', 'win.next')).toBe('Next painting');
     expect(translate('it', 'no.such.key')).toBe('no.such.key');
   });
 
@@ -37,8 +37,8 @@ describe('i18n', () => {
     expect(translate('it', 'change.belt.fact', { n: 1 })).toBe('Nastro: max 1 secchiello');
     expect(translate('en', 'tip.belt.body', { n: 1 })).toContain('only 1 bucket at a time');
     expect(translate('it', 'tip.belt.body', { n: 1 })).toContain('solo 1 secchiello alla volta');
-    expect(translate('en', 'win.summary', { name: 'Heart', moves: 1 })).toBe('"Heart" painted in 1 move');
-    expect(translate('it', 'win.summary', { name: 'Cuore', moves: 1 })).toBe('"Cuore" completato in 1 mossa');
+    expect(translate('en', 'win.line', { colours: 'two colours', moves: 1 })).toBe('two colours, 1 move');
+    expect(translate('it', 'win.line', { colours: 'due colori', moves: 1 })).toBe('due colori, 1 mossa');
   });
 
   it('keeps the plural for every other count, 0 and 2 included (#229)', () => {
@@ -46,8 +46,8 @@ describe('i18n', () => {
       expect(translate('en', 'change.belt.fact', { n })).toBe(`Belt: max ${n} buckets`);
       expect(translate('it', 'change.belt.fact', { n })).toBe(`Nastro: max ${n} secchielli`);
     }
-    expect(translate('en', 'win.summary', { name: 'Heart', moves: 21 })).toBe('"Heart" painted in 21 moves');
-    expect(translate('it', 'win.summary', { name: 'Cuore', moves: 21 })).toBe('"Cuore" completato in 21 mosse');
+    expect(translate('en', 'win.line', { colours: 'two colours', moves: 21 })).toBe('two colours, 21 moves');
+    expect(translate('it', 'win.line', { colours: 'due colori', moves: 21 })).toBe('due colori, 21 mosse');
     // A count given as text is not the number 1: no singular guess.
     expect(translate('en', 'change.belt.fact', { n: '1' })).toBe('Belt: max 1 buckets');
   });
@@ -88,11 +88,16 @@ describe('i18n', () => {
 });
 
 describe('stage vs universe wording (#154)', () => {
-  it('calls the end of a stage "Stage", never "Mondo", in Italian', () => {
-    expect(translate('it', 'win.stageComplete')).toBe('Stage completato! Nuovo disegno sui secchielli');
-    expect(translate('it', 'win.stageCompleteNoSkin')).toBe('Stage completato!');
-    expect(translate('it', 'map.stage', { n: 3 })).toBe('Stage 3');
-    expect(translate('en', 'win.stageCompleteNoSkin')).toBe('Stage complete!');
+  it('calls the end of a stage by its room, as the map does (#311), never "Mondo", in Italian', () => {
+    expect(translate('it', 'win.stageComplete')).toBe('Sala completata! Nuovo disegno sui secchielli');
+    expect(translate('it', 'map.roomShort', { n: 3 })).toBe('Sala 3');
+    expect(translate('en', 'win.stageComplete')).toBe('Room complete! New bucket pattern unlocked');
+  });
+
+  it('says room, never stage, in every text the player reads (#313)', () => {
+    for (const lang of LANGUAGES) {
+      for (const [key, text] of Object.entries(DICTIONARIES[lang])) expect(text, `${lang} ${key}`).not.toMatch(/\bstages?\b/i);
+    }
   });
 
   it('keeps "mondo" out of every Italian text', () => {

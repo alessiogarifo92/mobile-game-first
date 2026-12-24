@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BLUE, RED } from '../src/core/colors';
-import { SELECTOR, cardAt, mapUniverse, newlyCompletedUniverse, selectorLayout, universeCards } from '../src/core/universeMenu';
+import { mapUniverse, newlyCompletedUniverse, universeCards } from '../src/core/universeMenu';
 import type { UniverseInfo } from '../src/core/universes';
 
 const game = (n: number) => Array.from({ length: n }, (_, i) => ({ id: i + 1, stage: Math.floor(i / 10) + 1 }));
@@ -66,38 +66,5 @@ describe('end of a universe', () => {
     expect(newlyCompletedUniverse(levels, [...range(1, 98), 100], 99)).toBeNull(); // not the last level
     expect(newlyCompletedUniverse(levels, range(1, 204), 205)).toBeNull(); // universe 3 is not complete
     expect(newlyCompletedUniverse(levels, [], 999)).toBeNull();
-  });
-});
-
-describe('selector layout', () => {
-  it.each([1, 2, 3, 5])('stacks %i cards inside the screen at 1280 and 1700, without overlap', (count) => {
-    for (const viewHeight of [1280, 1700]) {
-      const { cards, height } = selectorLayout(count, 720, viewHeight);
-      expect(cards).toHaveLength(count);
-      expect(height).toBe(viewHeight);
-      for (const c of cards) {
-        expect(c.x).toBe(SELECTOR.side);
-        expect(c.x + c.w).toBe(720 - SELECTOR.side);
-        expect(c.y).toBeGreaterThanOrEqual(SELECTOR.top);
-        expect(c.y + c.h).toBeLessThanOrEqual(viewHeight - SELECTOR.bottomPad);
-        expect(c.h).toBeGreaterThanOrEqual(SELECTOR.minCard);
-        expect(c.h).toBeLessThanOrEqual(SELECTOR.maxCard);
-      }
-      for (let i = 1; i < count; i++) expect(cards[i]!.y - (cards[i - 1]!.y + cards[i - 1]!.h)).toBe(SELECTOR.gap);
-    }
-  });
-
-  it('keeps cards readable when many universes do not fit: the content grows past the view', () => {
-    const { cards, height } = selectorLayout(8, 720, 1280);
-    expect(cards.every((c) => c.h === SELECTOR.minCard)).toBe(true);
-    expect(height).toBeGreaterThan(1280);
-    expect(selectorLayout(0, 720, 1280)).toEqual({ cards: [], height: 1280 });
-  });
-
-  it('finds the tapped card', () => {
-    const { cards } = selectorLayout(3, 720, 1280);
-    expect(cardAt(cards, 360, cards[1]!.y + 10)).toBe(1);
-    expect(cardAt(cards, 10, cards[1]!.y + 10)).toBe(-1);
-    expect(cardAt(cards, 360, cards[0]!.y + cards[0]!.h + SELECTOR.gap / 2)).toBe(-1);
   });
 });

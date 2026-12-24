@@ -48,12 +48,12 @@ export function openCodePanel(opts: CodePanelOptions): CodePanel {
   Object.assign(panel.style, {
     display: 'flex', flexDirection: 'column', gap: px(THEME.space.md, 12), boxSizing: 'border-box',
     width: `min(100%, ${px(600)})`, maxHeight: '100%', overflowY: 'auto', padding: px(THEME.space.lg, 16),
-    background: THEME.bgCss, color: THEME.inkCss, borderRadius: px(THEME.radius.panel, 12), fontFamily: THEME.font,
+    background: THEME.bgCss, color: THEME.inkCss, borderRadius: px(THEME.radius.panel, 12), fontFamily: THEME.font.body.family, fontWeight: THEME.font.body.weight,
   });
   const title = document.createElement('h2');
   title.id = 'code-panel-title';
   title.textContent = opts.title;
-  Object.assign(title.style, { margin: '0', flex: 'none', textAlign: 'center', fontSize: px(THEME.type.md, 18), lineHeight: '1.2' });
+  Object.assign(title.style, { margin: '0', flex: 'none', textAlign: 'center', fontFamily: THEME.font.head.family, fontWeight: THEME.font.head.weight, fontSize: px(THEME.type.md, 18), lineHeight: '1.2' });
 
   const field = document.createElement('textarea');
   field.setAttribute('aria-labelledby', 'code-panel-title');
@@ -83,7 +83,7 @@ export function openCodePanel(opts: CodePanelOptions): CodePanel {
     b.textContent = text;
     Object.assign(b.style, {
       flex: '1 1 0', minHeight: px(80, 44), padding: `0 ${px(THEME.space.sm, 8)}`, border: 'none', borderRadius: '999px',
-      background: css(fill), color, fontFamily: THEME.font, fontWeight: 'bold', fontSize: px(THEME.type.sm, 16), cursor: 'pointer',
+      background: css(fill), color, fontFamily: THEME.font.head.family, fontWeight: THEME.font.head.weight, fontSize: px(THEME.type.sm, 16), cursor: 'pointer',
     });
     b.addEventListener('click', onClick);
     row.append(b);

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { Move } from '../src/core/solver';
-import { mix, openLevel, play, shots, tap, waitScene, waitSim, type Rect } from './helpers';
+import { mix, openLevel, play, pressToRoom, shots, tap, waitScene, waitSim, type Rect } from './helpers';
 
 const KEY = 'mix-and-splash/progress/v1';
 const TIPS = ['guide', 'mixing', 'blocked', 'slots', 'ice', 'hidden', 'belt', 'brown', 'stone', 'queue', 'leftover'];
@@ -14,19 +14,23 @@ async function start(page: Page, save: object) {
 
 const won = () => (window as unknown as { __mix: { overlay: string } }).__mix.overlay === 'win';
 
-test.describe('win panel ignores taps meant for the slots (#161)', () => {
+test.describe('win panel ignores taps meant for the board (#161)', () => {
   test.use({ viewport: { width: 412, height: 915 } });
 
-  test('a tap on a slot right after the win does not leave the level', async ({ page }) => {
+  test('a tap on a bucket right after the win does not leave the level', async ({ page }) => {
     await start(page, { unlocked: 166, completed: range(1, 165) });
     await openLevel(page, 166);
     const solution = await mix<Move[]>(page, 'solution');
-    const slots = await mix<Rect[]>(page, 'slots');
-    const slot = slots[1]!;
+    const columns = await mix<Rect[]>(page, 'columns');
     const panel = await mix<{ second: { x: number; y: number } }>(page, 'winButtons');
-    // The panel's "second" button sits on top of this slot: the very case of the bug.
-    expect(Math.abs(panel.second.x - (slot.x + slot.w / 2)) < 130 && Math.abs(panel.second.y - (slot.y + slot.h / 2)) < 32).toBe(true);
-    // Tap the slot in the same frame the panel shows up (a tap that is "in flight" at the win), from inside the page so
+    // The win screen's second button lies over the columns of buckets (#311; over the slots before): a tap meant for a
+    // bucket there is the very case of the bug.
+    const column = columns[1]!;
+    const at = { x: column.x + column.w / 2, y: panel.second.y };
+    expect(at.y).toBeGreaterThan(column.y);
+    expect(at.y).toBeLessThan(column.y + column.h);
+    expect(Math.abs(panel.second.x - at.x)).toBeLessThan(300);
+    // Tap the bucket in the same frame the panel shows up (a tap that is "in flight" at the win), from inside the page so
     // a slow runner cannot push it past the arming window.
     const tapped = page.evaluate(([x, y]) => new Promise<number>((resolve) => {
       const canvas = document.querySelector('canvas')!;
@@ -41,7 +45,7 @@ test.describe('win panel ignores taps meant for the slots (#161)', () => {
         resolve(performance.now() - start);
       };
       poll();
-    }), [slot.x + slot.w / 2, slot.y + slot.h / 2]);
+    }), [at.x, at.y]);
     await play(page, solution);
     expect(await tapped).toBeGreaterThan(0);
     await page.waitForTimeout(150);
@@ -67,44 +71,36 @@ test.describe('stage boss win panel (#155, #154)', () => {
       await waitSim(page, won);
       const text = await mix<string>(page, 'winText');
       expect(text).toMatch(language === 'it' ? /\d+ mosse/ : /\d+ moves/);
-      expect(text).toContain(language === 'it' ? 'Stage completato!' : 'Stage complete!');
+      expect(text).toContain(language === 'it' ? 'Sala completata!' : 'Room complete!');
       expect(text).not.toContain('Mondo');
       if (shots) await page.screenshot({ path: `${shots}/0${language === 'it' ? 2 : 3}-boss-vittoria-${language}.png` });
     });
   }
 });
 
-test.describe('map stage headers do not touch their counter (#160)', () => {
+test.describe('room titles do not touch their count or the buttons beside them (#160)', () => {
   test.use({ viewport: { width: 360, height: 640 } });
 
   for (const language of ['en', 'it'] as const) {
-    test(`every stage of the universe, ${language}`, async ({ page }) => {
+    test(`every room of the universe, ${language}`, async ({ page }) => {
       await start(page, { unlocked: 181, completed: range(1, 180), language });
-      const seen = new Map<number, { title: { x: number; w: number }; counter: { x: number; w: number } }>();
-      await page.mouse.move(180, 320);
-      for (let i = 0; i < 40; i++) await page.mouse.wheel(0, -2000); // up to the end of the map, then read it downwards
-      await page.waitForTimeout(200);
-      let still = 0;
-      let shotTaken = false;
-      for (let i = 0; i < 120 && still < 3; i++) {
+      await pressToRoom(page, 'Home', 11);
+      for (let stage = 11; stage <= 20; stage++) {
+        if (stage > 11) await pressToRoom(page, 'ArrowRight', stage);
         const objs = await page.evaluate(() => window.__mixBounds!());
-        const titles = objs.filter((o) => /^(Stage|Mondo) \d+ ·/.test(o.text ?? ''));
-        const counters = objs.filter((o) => /^\d+\/\d+\s+▸/.test(o.text ?? ''));
-        const scroll = await mix<number>(page, 'scrollY');
-        for (const t of titles) {
-          const c = counters.find((o) => Math.abs(o.y + o.h / 2 - (t.y + t.h / 2)) < 10);
-          if (c && shots && language === 'en' && /^Stage 19 /.test(t.text!) && t.y - scroll > 500 && t.y - scroll < 900 && !shotTaken && (shotTaken = true)) await page.screenshot({ path: `${shots}/04-mappa-stage19-360x640-en.png` });
-          if (c) seen.set(Number(/\d+/.exec(t.text!)![0]), { title: t, counter: c });
+        const title = objs.find((o) => new RegExp(`^(Room|Sala) ${stage - 10}: .`).test(o.text ?? ''))!;
+        const count = objs.find((o) => /^\d+ (of 10 paintings? hung|quadr[oi] appes[oi] su 10)$/.test(o.text ?? ''))!;
+        expect(title, `title of stage ${stage}`).toBeTruthy();
+        expect(count, `count of stage ${stage}`).toBeTruthy();
+        const targets = await mix<{ kind: string; x: number; y: number; w: number; h: number }[]>(page, 'targets');
+        const plan = targets.find((o) => o.kind === 'plan')!, settings = targets.find((o) => o.kind === 'settings')!;
+        for (const o of [title, count]) {
+          expect(o.x, `stage ${stage}, "${o.text}"`).toBeGreaterThanOrEqual(plan.x + plan.w);
+          expect(o.x + o.w, `stage ${stage}, "${o.text}"`).toBeLessThanOrEqual(settings.x);
         }
-        const before = await mix<number>(page, 'scrollY');
-        await page.mouse.move(180, 320);
-        await page.mouse.wheel(0, 800); // 800 of the 1280 world units on screen: every header is whole in some frame, in ~40 steps (300 took ~105 and timed out on CI)
-        await page.waitForTimeout(150);
-        still = (await mix<number>(page, 'scrollY')) === before ? still + 1 : 0;
-      }
-      expect([...seen.keys()].sort((a, b) => a - b)).toEqual([11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);
-      for (const [stage, { title, counter }] of seen) {
-        expect(title.x + title.w + 8, `stage ${stage}`).toBeLessThanOrEqual(counter.x);
+        // The line boxes carry empty space above and below the letters: the drawn heights are about 70% of them.
+        expect(title.y + title.h * 0.85, `stage ${stage}`).toBeLessThanOrEqual(count.y + count.h * 0.15);
+        if (shots && language === 'en' && stage === 19) await page.screenshot({ path: `${shots}/04-mappa-stage19-360x640-en.png` });
       }
     });
   }

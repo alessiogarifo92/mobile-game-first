@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import levels from '../src/levels/levels.json' with { type: 'json' };
 import type { LevelDef } from '../src/core/level';
 import type { Move } from '../src/core/solver';
-import { LAST_LEVEL, SEEN_ALL, checkOnScreen as check, dismissTip, jamSequence, mix, play, shots, tap, waitScene, waitSim, PANEL_ARM_WAIT } from './helpers';
+import { LAST_LEVEL, SEEN_ALL, checkOnScreen as check, dismissTip, goToRoom, jamSequence, mix, openPlan, play, pressToRoom, shots, tap, tapLevel, waitScene, waitSim, PANEL_ARM_WAIT } from './helpers';
 
 /**
  * Nothing the game draws or lets you tap may be outside the screen, on any device. This walks every screen and
@@ -57,25 +57,26 @@ for (const [name, width, height] of SCREENS) {
         }
         await settle(page);
         await checkCanvas(page, width, height, top, bottom);
-        await check(page, 'map at the current level', { minDepth: 5 });
-        await page.keyboard.press('Home');
-        await page.waitForFunction(() => (window as unknown as { __mix: { scrollY: number } }).__mix.scrollY === 0);
-        await check(page, 'map top', { minDepth: 5 });
-        if (shots) await page.screenshot({ path: `${shots}/bounds/${name}${top ? '-bars' : ''}-map-top.png` });
+        await check(page, 'map at the current level');
+        await pressToRoom(page, 'End', 10);
+        await check(page, 'last room');
+        if (shots) await page.screenshot({ path: `${shots}/bounds/${name}${top ? '-bars' : ''}-last-room.png` });
+        await goToRoom(page, 9);
+        await check(page, 'a room with both doors');
 
-        // Universe selector from the title bar (one card today), then back to the map.
-        const universe = await mix<{ x: number; y: number }>(page, 'universeButton');
-        await tap(page, universe.x, universe.y);
-        await waitScene(page, 'universes');
+        // The museum plan, then back to the map.
+        await openPlan(page);
         await settle(page);
-        await check(page, 'universe selector');
+        await check(page, 'museum plan');
         if (shots) await page.screenshot({ path: `${shots}/bounds/${name}${top ? '-bars' : ''}-universes.png` });
-        await tap(page, 60, 64);
+        const back = await mix<{ x: number; y: number }>(page, 'backButton');
+        await tap(page, back.x, back.y);
         await waitScene(page, 'menu');
+        expect(await mix(page, 'stage')).toBe(9); // back to the room the player came from
 
         await openSettings(page);
         await settle(page);
-        await check(page, 'settings', { minDepth: 5 });
+        await check(page, 'settings');
         if (shots) await page.screenshot({ path: `${shots}/bounds/${name}${top ? '-bars' : ''}-settings.png` });
         const buttons = await mix<Record<string, { x: number; y: number }>>(page, 'settingsButtons');
 
@@ -113,13 +114,16 @@ for (const [name, width, height] of SCREENS) {
         await tap(page, closeButtons.close!.x, closeButtons.close!.y);
         await page.waitForFunction(() => !(window as unknown as { __mix: { settingsOpen: boolean } }).__mix.settingsOpen);
 
-        // Album: tap the first stage band on the map.
-        await page.keyboard.press('End');
-        await page.waitForFunction(() => (window as unknown as { __mix: { scrollY: number } }).__mix.scrollY > 0);
-        const headers = await mix<{ stage: number; y: number }[]>(page, 'headers');
-        const header = headers.find((h) => h.stage === 1)!;
-        await tap(page, 360, header.y);
+        // Album: from the museum plan, then the first stage's page.
+        await openPlan(page);
+        const album = await mix<{ x: number; y: number }>(page, 'albumButton');
+        await tap(page, album.x, album.y);
         await waitScene(page, 'album');
+        await settle(page);
+        await check(page, 'album');
+        const chip = (await mix<{ stage: number; x: number; y: number }[]>(page, 'chips')).find((c) => c.stage === 1)!;
+        await tap(page, chip.x, chip.y);
+        await page.waitForFunction(() => (window as unknown as { __mix: { stage: number | null } }).__mix.stage === 1);
         await settle(page);
         await check(page, 'album stage 1');
         if (shots) await page.screenshot({ path: `${shots}/bounds/${name}${top ? '-bars' : ''}-album.png` });
@@ -138,11 +142,8 @@ for (const [name, width, height] of SCREENS) {
           await page.waitForFunction((h) => document.getElementById('game')!.clientHeight === h, height - top - bottom);
           await waitScene(page, 'menu');
         }
-        await page.keyboard.press('End');
-        await page.waitForFunction(() => (window as unknown as { __mix: { scrollY: number } }).__mix.scrollY > 0);
         const open = async (id: number) => {
-          const node = (await mix<{ id: number; x: number; y: number }[]>(page, 'nodes')).find((n) => n.id === id)!;
-          await tap(page, node.x, node.y);
+          await tapLevel(page, id);
           await waitScene(page, 'play');
         };
         const home = async () => {
@@ -173,8 +174,6 @@ for (const [name, width, height] of SCREENS) {
           await page.waitForFunction((h) => document.getElementById('game')!.clientHeight === h, height - top - bottom);
           await waitScene(page, 'menu');
         }
-        await page.keyboard.press('End');
-        await page.waitForFunction(() => (window as unknown as { __mix: { scrollY: number } }).__mix.scrollY > 0);
 
         // A level with the "mixing" tip card.
         await open(4);
@@ -185,9 +184,8 @@ for (const [name, width, height] of SCREENS) {
         expect(await dismissTip(page)).toBe('mixing');
         await home();
 
-        // The last level (today the biggest board: 14x14, ice and hidden pixels): Home scrolls to the top of the map.
-        await page.keyboard.press('Home');
-        await page.waitForFunction(() => (window as unknown as { __mix: { scrollY: number } }).__mix.scrollY === 0);
+        // The last level (today the biggest board: 14x14, ice and hidden pixels) hangs in the last room.
+        await pressToRoom(page, 'End', 10);
         await open(LAST_LEVEL);
         await settle(page);
         await check(page, `level ${LAST_LEVEL}`);
@@ -208,22 +206,10 @@ for (const [name, width, height] of [['360x640', 360, 640], ['412x915', 412, 915
       await page.addInitScript((p) => localStorage.setItem('mix-and-splash/progress/v1', p), SEEN_ALL);
       await page.goto('/');
       await waitScene(page, 'menu');
-      await page.keyboard.press('Home');
-      await page.waitForFunction(() => (window as unknown as { __mix: { scrollY: number } }).__mix.scrollY === 0);
-      // Walk to the level with real scrolling keys (End → bottom, then Home/PageUp until visible).
-      await page.keyboard.press('End');
-      for (let i = 0; i < 40; i++) {
-        const [nodes, scroll, viewH] = await Promise.all([
-          mix<{ id: number; x: number; y: number }[]>(page, 'nodes'), mix<number>(page, 'scrollY'), mix<number>(page, 'viewHeight'),
-        ]);
-        const node = nodes.find((n) => n.id === def.id)!;
-        if (node.y - scroll > 280 && node.y - scroll < viewH - 60) {
-          await tap(page, node.x, node.y);
-          break;
-        }
-        await page.keyboard.press('PageUp');
-        await page.waitForTimeout(80);
-      }
+      // Walk to the level's room with the keyboard, one room at a time from the last one.
+      await pressToRoom(page, 'End', 10);
+      for (let stage = 9; stage >= def.stage; stage--) await pressToRoom(page, 'PageUp', stage);
+      await tapLevel(page, def.id);
       await waitScene(page, 'play');
       await play(page, moves);
       await waitSim(page, () => (window as unknown as { __mix: { overlay: string } }).__mix.overlay === 'jam');

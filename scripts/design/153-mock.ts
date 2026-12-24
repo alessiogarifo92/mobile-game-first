@@ -2,36 +2,10 @@
  * Frames for docs/design/153-ricompensa-stage.md: the win panel of a stage end, three directions, drawn on a 2D canvas
  * with the game's own tokens (theme.ts) and bucket skins (skins.ts). Run through scripts/design/153-render.mjs.
  */
-import type Phaser from 'phaser';
 import { drawSkin } from '../../src/game/skins';
 import { PAINT, THEME, css } from '../../src/game/theme';
 import type { Skin } from '../../src/core/album';
-
-type G = Phaser.GameObjects.Graphics;
-
-/** The subset of Phaser.Graphics the skins use, on a canvas. */
-function shim(ctx: CanvasRenderingContext2D): G {
-  const rgba = (c: number, a: number) => `rgba(${(c >> 16) & 255},${(c >> 8) & 255},${c & 255},${a})`;
-  const rr = (x: number, y: number, w: number, h: number, r: number) => { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); };
-  const g = {
-    fillStyle(c: number, a = 1) { ctx.fillStyle = rgba(c, a); return g; },
-    lineStyle(w: number, c: number, a = 1) { ctx.lineWidth = w; ctx.strokeStyle = rgba(c, a); return g; },
-    fillCircle(x: number, y: number, r: number) { ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); return g; },
-    strokeCircle(x: number, y: number, r: number) { ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.stroke(); return g; },
-    fillEllipse(x: number, y: number, w: number, h: number) { ctx.beginPath(); ctx.ellipse(x, y, w / 2, h / 2, 0, 0, 7); ctx.fill(); return g; },
-    strokeEllipse(x: number, y: number, w: number, h: number) { ctx.beginPath(); ctx.ellipse(x, y, w / 2, h / 2, 0, 0, 7); ctx.stroke(); return g; },
-    fillRect(x: number, y: number, w: number, h: number) { ctx.fillRect(x, y, w, h); return g; },
-    fillTriangle(a: number, b: number, c: number, d: number, e: number, f: number) { ctx.beginPath(); ctx.moveTo(a, b); ctx.lineTo(c, d); ctx.lineTo(e, f); ctx.fill(); return g; },
-    lineBetween(a: number, b: number, c: number, d: number) { ctx.beginPath(); ctx.moveTo(a, b); ctx.lineTo(c, d); ctx.stroke(); return g; },
-    beginPath() { ctx.beginPath(); return g; },
-    moveTo(x: number, y: number) { ctx.moveTo(x, y); return g; },
-    lineTo(x: number, y: number) { ctx.lineTo(x, y); return g; },
-    strokePath() { ctx.stroke(); return g; },
-    fillRoundedRect(x: number, y: number, w: number, h: number, r: number) { rr(x, y, w, h, r); ctx.fill(); return g; },
-    strokeRoundedRect(x: number, y: number, w: number, h: number, r: number) { rr(x, y, w, h, r); ctx.stroke(); return g; },
-  };
-  return g as unknown as G;
-}
+import { canvasGraphics as shim, type G } from './canvasGraphics';
 
 const W = 720;
 const PICTURE = [
@@ -55,7 +29,11 @@ function button(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, 
 
 function jar(g: G, skin: Skin, x: number, y: number, size: number, color: number, alpha = 1) {
   g.fillStyle(color, alpha).fillRoundedRect(x - size / 2, y - size / 2, size, size, THEME.radius.jar);
-  drawSkin(g, skin, x, y, size, alpha);
+  // The styles moved to the rim of the round tins (#309): these square frames keep the direction chosen then.
+  g.save();
+  g.translateCanvas(x, y);
+  drawSkin(g, skin, size);
+  g.restore();
   g.lineStyle(3, THEME.ink, alpha).strokeRoundedRect(x - size / 2, y - size / 2, size, size, THEME.radius.jar);
 }
 

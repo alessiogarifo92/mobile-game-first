@@ -16,10 +16,46 @@ export function screenHeight(windowWidth: number, windowHeight: number): number 
 }
 
 /**
- * What to do when the window changed shape: nothing if the game height is the same, rebuild the open scene now, or
- * wait (a level in progress is never rebuilt under the player's fingers).
+ * Most canvas pixels per logical unit (#308): 1440 pixels across. Above it nobody sees the difference, and every frame
+ * costs more to fill.
  */
-export function relayoutAction(currentHeight: number, wantedHeight: number, canRelayout: boolean): 'none' | 'apply' | 'wait' {
-  if (currentHeight === wantedHeight) return 'none';
+export const MAX_DENSITY = 2;
+
+/**
+ * Canvas pixels for a window of the given CSS size: as many as the screen really has under the game (`pixelRatio` device
+ * pixels per CSS pixel), so shapes and text are drawn sharp instead of being stretched. Never fewer than one per logical
+ * unit, never more than `MAX_DENSITY`. The ratio width / 720 is the density each scene's camera zooms by.
+ */
+export function canvasSize(windowWidth: number, windowHeight: number, pixelRatio: number): { width: number; height: number } {
+  const logicalHeight = screenHeight(windowWidth, windowHeight);
+  // The game is fitted into the window: on a tablet the height decides how wide it is shown.
+  const shownWidth = Math.min(windowWidth, (windowHeight * VIEW.width) / logicalHeight);
+  const ratio = Number.isFinite(pixelRatio) && pixelRatio > 0 ? pixelRatio : 1;
+  const width = Math.min(VIEW.width * MAX_DENSITY, Math.max(VIEW.width, Math.round(shownWidth * ratio)));
+  return { width, height: Math.round((logicalHeight * width) / VIEW.width) };
+}
+
+/** Logical height of the game drawn on a canvas of the given size: the inverse of `canvasSize`. */
+export function logicalHeight(canvasWidth: number, canvasHeight: number): number {
+  return Math.round((canvasHeight * VIEW.width) / Math.max(1, canvasWidth));
+}
+
+/** Share of canvas width that may be off before the scene is rebuilt just to be sharper. */
+const SHARP_TOLERANCE = 0.05;
+
+/**
+ * Is the canvas visibly too coarse or too fine for the window now (another monitor, browser zoom, a window made larger)?
+ * A few pixels are not worth rebuilding a scene for.
+ */
+export function densityOff(currentWidth: number, wantedWidth: number): boolean {
+  return Math.abs(currentWidth - wantedWidth) > wantedWidth * SHARP_TOLERANCE;
+}
+
+/**
+ * What to do when the window changed shape: nothing if the game height is the same and still sharp (`blurred`), rebuild
+ * the open scene now, or wait (a level in progress is never rebuilt under the player's fingers).
+ */
+export function relayoutAction(currentHeight: number, wantedHeight: number, canRelayout: boolean, blurred = false): 'none' | 'apply' | 'wait' {
+  if (currentHeight === wantedHeight && !blurred) return 'none';
   return canRelayout ? 'apply' : 'wait';
 }

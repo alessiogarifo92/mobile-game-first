@@ -1,6 +1,6 @@
 /**
  * Frames for docs/design/73-difficolta-ui.md: three directions for showing a level's difficulty (#73), drawn on a 2D canvas
- * with the game's tokens (theme.ts), layout (layout.ts, mapLayout.ts, winPanel.ts) and the real difficulty labels
+ * with the game's tokens (theme.ts), layout (layout.ts, mapLayout.ts) and the real difficulty labels
  * (src/levels/difficulty.json, src/core/difficulty.ts), at 360×640 (720×1280 logical units per phone).
  * Run through scripts/design/73-render.mjs. Every image holds two phones side by side.
  *
@@ -9,13 +9,87 @@
 import type Phaser from 'phaser';
 import { PAINT, THEME, css } from '../../src/game/theme';
 import { computeLayout, VIEW } from '../../src/core/layout';
-import { computeMapLayout } from '../../src/core/mapLayout';
 import { bandOf, stageDifficulty, type Band } from '../../src/core/difficulty';
 import { LEVELS_PER_STAGE } from '../../src/core/stages';
 import { translate } from '../../src/core/i18n';
 import { BLUE, RED, YELLOW } from '../../src/core/colors';
 import difficulty from '../../src/levels/difficulty.json';
 import stages from '../../src/levels/stages.json';
+
+// The scrolling map this mockup was drawn on: the game has rooms since #312, so its geometry lives here.
+interface MapLevel {
+  id: number;
+  stage: number;
+  boss?: boolean;
+}
+
+interface MapNode extends MapLevel {
+  x: number;
+  y: number;
+  r: number;
+}
+
+interface MapHeader {
+  stage: number;
+  y: number;
+  /** Number of levels the stage holds so far. */
+  count: number;
+}
+
+interface MapLayout {
+  width: number;
+  height: number;
+  nodes: MapNode[];
+  headers: MapHeader[];
+}
+
+const MAP = {
+  /** Fixed title bar at the top of the screen; nodes scroll underneath it. */
+  barHeight: 240,
+  step: 112,
+  /** Distance from the last node of a stage to the first node of the next one. */
+  headerGap: 230,
+  /** Header band centre, above the last node of the previous stage: clears its boss star and the next node. */
+  headerOffset: 125,
+  bottomPad: 80,
+  /** Room above the top node: its boss star must clear the fixed title bar at scroll 0. */
+  topPad: 150,
+  swing: 190,
+  radius: 32,
+  bossRadius: 44,
+} as const;
+
+/** Level 1 sits at the bottom; the path climbs, with a header band where each stage starts. */
+function computeMapLayout(levels: readonly MapLevel[], width: number, viewHeight: number): MapLayout {
+  const fromBottom: { level: MapLevel; d: number }[] = [];
+  const headerAt: { stage: number; d: number; count: number }[] = [];
+  let d = MAP.bottomPad;
+  let previousStage: number | null = null;
+  for (const level of levels) {
+    if (level.stage !== previousStage) {
+      headerAt.push({ stage: level.stage, d: previousStage === null ? d + MAP.headerOffset - 60 : d + MAP.headerOffset, count: 0 });
+      d += MAP.headerGap;
+      previousStage = level.stage;
+    } else {
+      d += MAP.step;
+    }
+    headerAt[headerAt.length - 1]!.count += 1;
+    fromBottom.push({ level, d });
+  }
+  // Short maps still fill the screen below the bar, so the path starts at the bottom edge.
+  const height = Math.max(d + MAP.topPad + MAP.barHeight, viewHeight);
+  return {
+    width,
+    height,
+    nodes: fromBottom.map(({ level, d: dist }, i) => ({
+      ...level,
+      x: width / 2 + Math.sin(i * 1.1) * MAP.swing,
+      y: height - dist,
+      r: level.boss ? MAP.bossRadius : MAP.radius,
+    })),
+    headers: headerAt.map((h) => ({ stage: h.stage, y: height - h.d, count: h.count })),
+  };
+}
 
 type G = Phaser.GameObjects.Graphics;
 type Dir = 'A' | 'B' | 'C';
@@ -208,13 +282,13 @@ function board(ctx: CanvasRenderingContext2D, g: G, lang: string, id: number): R
     g.fillStyle(c === '.' ? THEME.emptyPixel : COL[c]!, c === '.' ? 1 : 0.3).fillRoundedRect(L.canvas.x + x * L.cell + 2, L.canvas.y + y * L.cell + 2, L.cell - 4, L.cell - 4, THEME.radius.cell);
   }));
   tc(ctx, translate(lang, 'play.belt', { used: 1, capacity: 4 }), THEME.space.md, L.slots[0]!.y - 20, THEME.type.xs, THEME.subCss, true, 'left');
-  tc(ctx, translate(lang, 'level.waiting'), 360, L.slots[0]!.y - 20, THEME.type.xs, THEME.subCss, true);
+  tc(ctx, translate(lang, 'play.waiting').toUpperCase(), 360, L.slots[0]!.y - 20, THEME.type.xs, THEME.subCss, true);
   L.slots.forEach((sl) => g.lineStyle(3, THEME.ink, 0.3).strokeRoundedRect(sl.x, sl.y, sl.w, sl.h, THEME.radius.jar));
   L.columns.forEach((c, i) => {
-    g.fillStyle(THEME.belt, 0.35).fillRoundedRect(c.x, c.y - 6, c.w, 3 * L.columnStep + 20, THEME.radius.jar);
+    g.fillStyle(THEME.belt, 0.35).fillRoundedRect(c.x, c.y - 6, c.w, 3 * 96 + 20, THEME.radius.jar);
     [0, 1, 2].forEach((k) => {
-      g.fillStyle(PAINT[[RED, YELLOW, BLUE][(i + k) % 3]!]!, 1).fillRoundedRect(c.x + 18, c.y + k * L.columnStep, L.jar, L.jar, THEME.radius.jar);
-      g.lineStyle(3, THEME.ink, 1).strokeRoundedRect(c.x + 18, c.y + k * L.columnStep, L.jar, L.jar, THEME.radius.jar);
+      g.fillStyle(PAINT[[RED, YELLOW, BLUE][(i + k) % 3]!]!, 1).fillRoundedRect(c.x + 18, c.y + k * 96, 84, 84, THEME.radius.jar);
+      g.lineStyle(3, THEME.ink, 1).strokeRoundedRect(c.x + 18, c.y + k * 96, 84, 84, THEME.radius.jar);
     });
   });
   return L;
@@ -278,7 +352,7 @@ function winPhone(ctx: CanvasRenderingContext2D, g: G, lang: string, dir: Dir, i
   const band = bandOfLevel(id);
   const top = panel(ctx, g, 760, translate(lang, 'win.title'));
   picture(g, 360 - 120, top + 140, 240);
-  wrap(ctx, translate(lang, 'win.summary', { name: s(lang, 'lake'), moves: 31 }), 360, top + 412, THEME.type.sm, THEME.subCss, false, 520);
+  wrap(ctx, `"${s(lang, 'lake')}" ${lang === 'it' ? 'completato in 31 mosse' : 'painted in 31 moves'}`, 360, top + 412, THEME.type.sm, THEME.subCss, false, 520);
   // The stage line's slot (offset 460) is free unless the level also completes a stage; then the stage message keeps it.
   const y = top + 470;
   if (band === 'hard') {
@@ -305,7 +379,7 @@ function jamPhone(ctx: CanvasRenderingContext2D, g: G, lang: string, dir: Dir, i
   const extra = tone ? 64 : 0;
   const height = 792 + extra;
   const top = panel(ctx, g, height, translate(lang, 'jam.title'));
-  wrap(ctx, translate(lang, 'jam.body'), 360, top + 146, THEME.type.sm, THEME.subCss, false, 520);
+  wrap(ctx, (lang === 'it' ? 'Un secchiello non trova posto.\nTutti gli slot d\'attesa sono pieni.' : 'A bucket has nowhere to wait.\nEvery waiting slot is full.'), 360, top + 146, THEME.type.sm, THEME.subCss, false, 520);
   tc(ctx, translate(lang, 'jam.missing', { n: 6 }), 360, top + 214, THEME.type.sm, THEME.inkCss, true);
   picture(g, 360 - 100, top + 252, 200, 0.35);
   tc(ctx, translate(lang, 'jam.hint'), 360, top + 500, THEME.type.xs, THEME.inkCss, false);

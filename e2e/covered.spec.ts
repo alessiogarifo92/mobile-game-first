@@ -52,7 +52,7 @@ test('the debut level explains covered buckets once, then shows a colour when it
     return m.reveals === 1 && m.queueColors[c]![0] !== null;
   }, column);
   expect(await mix(page, 'covered')).toBe(covered - 1);
-  await page.waitForTimeout(500); // the reveal turn (420 ms) is over
+  await page.waitForTimeout(500); // the reveal turn (280 ms) is over
   if (shots) await page.screenshot({ path: `${shots}/03-scoperta-in-cima.png` });
 
   // The level plays to the end with the solver's moves: covering changes no rule. No tip comes back.
