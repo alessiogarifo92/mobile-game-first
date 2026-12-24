@@ -6,7 +6,8 @@ export default defineConfig({
   timeout: 180_000,
   // Tests of one file run in parallel too, so a CI shard can end in the middle of a file (.github/workflows/ci.yml).
   fullyParallel: true,
-  // CI needs files to upload on failure: html report + traces/screenshots, one retry for runner hiccups.
+  // CI needs files to upload on failure: html report + traces/screenshots, one retry for runner hiccups. The trace is
+  // recorded on that retry only: recording every test cost 40% of the run (#318). Locally: --trace on.
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
@@ -14,7 +15,7 @@ export default defineConfig({
   // ran out of time on CI. At 1 the canvas is 720 wide, as it always was before; e2e/gallery-restyle-308.spec.ts covers
   // the real density. Screenshots (SHOTS_DIR) keep it too.
   use: {
-    baseURL: 'http://localhost:4173', ...devices['Pixel 7'], deviceScaleFactor: process.env.SHOTS_DIR ? 2.625 : 1, screenshot: 'only-on-failure', trace: 'retain-on-failure',
+    baseURL: 'http://localhost:4173', ...devices['Pixel 7'], deviceScaleFactor: process.env.SHOTS_DIR ? 2.625 : 1, screenshot: 'only-on-failure', trace: 'on-first-retry',
   },
   webServer: [
     { command: 'npm run build && npx vite preview --port 4173 --strictPort', url: 'http://localhost:4173', reuseExistingServer: !process.env.CI, timeout: 120_000 },
