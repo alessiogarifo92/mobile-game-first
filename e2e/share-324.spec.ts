@@ -216,3 +216,33 @@ test('the card comes after the third new painting; closed, it does not come back
   await waitScene(page, 'menu');
   expect(await card(page)).toBeNull();
 });
+
+test('a sideways swipe over a button is not a tap on it: the settings stay open, and the guide turns its page', async ({ page }) => {
+  await page.setViewportSize(LONG);
+  await open(page);
+  const swipe = async (at: Point, dx: number) => {
+    const box = (await page.locator('canvas').boundingBox())!;
+    const k = box.width / 720;
+    const x = box.x + at.x * k, y = box.y + at.y * k;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + dx * k, y, { steps: 5 });
+    await page.mouse.up();
+    await page.waitForTimeout(250);
+  };
+  await openSettings(page);
+  const { share, howto } = await mix<Record<string, Point>>(page, 'settingsButtons');
+  await swipe(share!, -150);
+  await expect(view(page)).toHaveCount(0);
+  await swipe(howto!, -150);
+  expect(await mix(page, 'scene')).toBe('menu');
+  expect(await mix(page, 'settingsOpen')).toBe(true);
+  // A short slide of the finger still taps.
+  await swipe(howto!, -30);
+  await waitScene(page, 'howto');
+  const next = async () => mix<Point>(page, 'next');
+  await swipe(await next(), -150);
+  expect(await mix(page, 'page')).toBe(1);
+  await swipe(await next(), 150);
+  expect(await mix(page, 'page')).toBe(0);
+});

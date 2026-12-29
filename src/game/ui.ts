@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { gestureOf } from '../core/gallery';
 import { MIN_TOUCH, VIEW } from '../core/layout';
 import { panelArmed } from '../core/panelInput';
 import type { Level } from '../core/level';
@@ -13,7 +14,7 @@ import type { Point } from '../core/brownPixel';
 import { cellSigns } from '../core/cellSigns';
 import { MURAL_PAINT, PAINT, THEME, TINT, YELLOW_DONE_SIGN, fontRole } from './theme';
 import { drawTin, type TinSpec, type TinText } from './tin';
-import { density, viewHeight } from './view';
+import { density, onScreen, viewHeight } from './view';
 
 export interface ButtonOptions {
   fill?: number;
@@ -28,7 +29,8 @@ export interface ButtonOptions {
 
 /**
  * Makes `zone` call `onClick` on a tap released over it. With `armMs`, taps in the first `armMs` after it appears, and
- * taps that started before then, are ignored (#161).
+ * taps that started before then, are ignored (#161). A sideways swipe that ends over the zone is not a tap (#324): it is
+ * left to the scene, which may turn a page with it.
  */
 export function onTap(scene: Phaser.Scene, zone: Phaser.GameObjects.Zone, onClick: () => void, armMs?: number): void {
   zone.setInteractive({ useHandCursor: true });
@@ -43,7 +45,10 @@ export function onTap(scene: Phaser.Scene, zone: Phaser.GameObjects.Zone, onClic
   zone.on('pointerout', () => {
     pressed = false;
   });
-  zone.on('pointerup', (_p: Phaser.Input.Pointer, _x: number, _y: number, e: Phaser.Types.Input.EventData) => {
+  zone.on('pointerup', (p: Phaser.Input.Pointer, _x: number, _y: number, e: Phaser.Types.Input.EventData) => {
+    const { x, y, downX, downY } = onScreen(scene, p);
+    const gesture = gestureOf(x - downX, y - downY);
+    if (gesture === 'next' || gesture === 'prev') return;
     e.stopPropagation();
     if (armMs !== undefined && !(pressed && panelArmed(now(), shownAt, armMs))) return;
     onClick();
