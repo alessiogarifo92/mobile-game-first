@@ -1,5 +1,9 @@
+import { readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { extname, join } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { mix, pressToRoom, waitScene } from './helpers';
+import { dismissTip, mix, pressToRoom, tap, waitScene } from './helpers';
 
 const KEY = 'mix-and-splash/progress/v1';
 const SAVE = { unlocked: 7, completed: [1, 2, 3, 4, 5, 6], sound: false, language: 'it', seenTips: ['guide'], skin: 'classic' };
@@ -91,4 +95,55 @@ test('a change made offline (language) is saved and survives a reload', async ({
   await waitScene(page, 'menu');
   expect(await mix(page, 'language')).toBe('en');
   await context.setOffline(false);
+});
+
+/** The build on a server of its own, whose service worker changes with `version`: Playwright cannot route its update. */
+async function serveBuild() {
+  const types: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2' };
+  const site = { url: '', version: 'first', close: () => void server.close() };
+  const server = createServer((request, response) => {
+    const path = new URL(request.url!, 'http://x').pathname.replace(/\/$/, '/index.html');
+    try {
+      const body = readFileSync(join('dist', path));
+      response.writeHead(200, { 'content-type': types[extname(path)] ?? 'application/json' });
+      response.end(path === '/sw.js' ? `${body}\n// ${site.version}` : body);
+    } catch {
+      response.writeHead(404).end();
+    }
+  });
+  await new Promise<void>((done) => server.listen(0, 'localhost', done));
+  site.url = `http://localhost:${(server.address() as AddressInfo).port}/`;
+  return site;
+}
+
+test('a new version loads by itself on the map, never in the middle of a level (#324)', async ({ page }) => {
+  const site = await serveBuild();
+  await page.goto(site.url);
+  await waitScene(page, 'menu');
+  await controlled(page);
+  await page.reload();
+  await waitScene(page, 'menu');
+  const { x, y } = await mix<{ x: number; y: number }>(page, 'todayButton');
+  await tap(page, x, y);
+  await waitScene(page, 'play');
+
+  // The deploy: the server now has another service worker.
+  site.version = 'next';
+  await page.evaluate(() => {
+    Object.assign(window, { oldPage: true });
+    return new Promise<void>((done) => {
+      navigator.serviceWorker.addEventListener('controllerchange', () => done(), { once: true });
+      void navigator.serviceWorker.getRegistration().then((r) => r!.update());
+    });
+  });
+  const oldPage = () => page.evaluate(() => 'oldPage' in window);
+  await page.waitForTimeout(1500);
+  expect(await oldPage()).toBe(true);
+  expect(await mix(page, 'scene')).toBe('play');
+
+  await dismissTip(page);
+  await tap(page, 60, 64);
+  await expect.poll(async () => oldPage().catch(() => true)).toBe(false);
+  await waitScene(page, 'menu');
+  site.close();
 });

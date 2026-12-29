@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Runs inside the Android emulator job (see .github/workflows/android.yml): installs the debug APK, starts it, checks it
-# reaches the map, then updates it in place (adb install -r, as a new APK would be) and checks the progress survived.
+# reaches the map, then updates it in place (adb install -r, as a new APK would be), checks the progress survived, and
+# goes through sharing the game.
 set -euo pipefail
 
 APK="${1:-apk/app-debug.apk}"
@@ -43,4 +44,24 @@ adb install -r "$APK"
 launch
 node scripts/apk-smoke.mjs after-update "$OUT"
 adb exec-out screencap -p > "$OUT/02-after-update.png"
+
+# Sharing (#324): the phone's share sheet opens, Back closes it, then the QR view, and only then leaves the app.
+foreground() { adb shell dumpsys activity activities | tr -d '\r' | grep -m1 -E 'mResumedActivity|topResumedActivity' || echo unknown; }
+wait_foreground() { # <pattern> <what>
+  for _ in $(seq 1 20); do foreground | grep -qiE "$1" && return 0; sleep 1; done
+  echo "not in the foreground after 20 s: $2; there is $(foreground)"; adb exec-out screencap -p > "$OUT/error.png"; exit 1
+}
+node scripts/apk-smoke.mjs share "$OUT"
+wait_foreground 'chooser|resolver' "the share sheet"
+sleep 2
+adb exec-out screencap -p > "$OUT/03-share-sheet.png"
+adb shell input keyevent KEYCODE_BACK
+wait_foreground "$PKG" "the game"
+node scripts/apk-smoke.mjs cancelled "$OUT"
+adb exec-out screencap -p > "$OUT/04-qr-view.png"
+adb shell input keyevent KEYCODE_BACK
+node scripts/apk-smoke.mjs closed "$OUT"
+adb exec-out screencap -p > "$OUT/05-settings.png"
+adb shell input keyevent KEYCODE_BACK
+wait_foreground 'launcher' "the home screen"
 echo "APK smoke test passed"

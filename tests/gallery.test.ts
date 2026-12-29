@@ -112,6 +112,38 @@ describe('room layout', () => {
     }
   });
 
+  it.each(HEIGHTS)('makes space for the share card, which covers nothing, at %i (#324)', (h) => {
+    const layout = roomLayout(h, true);
+    const { card, qr, button, close, textX, titleWidth, lineWidth } = layout.share!;
+    const { easel, prevDoor, nextDoor, tableY } = layout;
+    expect(card.y + card.h).toBeLessThanOrEqual(tableY);
+    const doors = [prevDoor, nextDoor];
+    for (const r of [...layout.full, ...layout.around, easel.canvas, easel.card, ...doors]) expect(r.y + r.h).toBeLessThan(card.y);
+    for (const set of [layout.full, [...layout.around, easel.canvas]]) {
+      for (const [i, r] of set.entries()) {
+        expect(r.y).toBeGreaterThan(layout.countY);
+        for (const other of [...set.slice(i + 1), ...doors]) expect(overlap({ ...r, h: r.h + 9 }, other), `place ${i}`).toBe(false);
+      }
+    }
+    for (const door of doors) expect(overlap(easel.card, door)).toBe(false);
+    for (const r of [qr, button]) expect(r.x > card.x && r.y > card.y && r.x + r.w < card.x + card.w && r.y + r.h < card.y + card.h).toBe(true);
+    expect(qr.x + qr.w).toBeLessThan(textX);
+    expect(textX + titleWidth).toBeLessThan(close.x);
+    expect(textX + lineWidth).toBeLessThan(card.x + card.w);
+    expect(roomLayout(h).share).toBeNull();
+  });
+
+  it.each(HEIGHTS)('the share card answers on its button and its cross only, at %i (#324)', (h) => {
+    const layout = roomLayout(h, true);
+    const targets = roomTargets(layout, roomView(levels, at(15), 2), h, (id) => id <= 15, 15);
+    const { button, close, qr } = layout.share!;
+    expect(tapAt(targets, ...middle(button))).toEqual({ kind: 'share' });
+    expect(tapAt(targets, close.x, close.y)).toEqual({ kind: 'closeShare' });
+    expect(tapAt(targets, ...middle(qr))).toBeNull();
+    expect(tapAt(targets, ...middle(layout.mainButton))).toEqual({ kind: 'today' });
+    expect(tapAt(targets, ...middle(layout.easel.canvas))).toEqual({ kind: 'level', id: 15 });
+  });
+
   it.each(HEIGHTS)('keeps the card, the doors and the table apart at %i', (h) => {
     const { easel, around, prevDoor, nextDoor, tableY, mainButton, albumButton, rowY, tin } = roomLayout(h);
     expect(easel.card.y).toBeGreaterThanOrEqual(easel.canvas.y + easel.canvas.h);

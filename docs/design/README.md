@@ -142,6 +142,24 @@ Curves: soft out `(0.23, 1, 0.32, 1)`, soft in-out `(0.77, 0, 0.175, 1)`, drawer
 - Reduced motion: only the lap of the frame and fades of 150 ms remain. Tins are at once in their new place and paint is at once on its cell.
 - Motion never delays the game: the rules run on their own clock, so a tin can shoot while it still slides, and the drop leaves from the tin.
 
+### Sharing the game (#324)
+Approved mockups: options B and C of [Share mockups](https://claude.ai/artifact/NMZkNr8K9cpKC8f5e37ep1), Mix & Splash section. Screenshots of the build in [`docs/test-evidence/324-share/`](../test-evidence/324-share/).
+
+| Where | What |
+|---|---|
+| Under the settings panel | a paper row with an ink outline, "Share Mix & Splash" / "QR code or link"; it opens the QR code full screen on ink |
+| In the room after a win | the paper card "Painting hung!" with the QR code and "Share"; it opens a sheet from the bottom, on `bg` |
+
+- **The card covers nothing**: `roomLayout(height, true)` gives it a band between the doors and the table and shrinks the wall. It has a cross, which the mockup did not show; the sheet has one too, in place of the mockup's grabber, because it is not dragged.
+- **When the card shows** (`src/core/sharePrompt.ts`): after 3 new paintings, then after 10 more each time. Never again once the game was shared or its link copied from anywhere, the card was closed twice, or it was shown 5 times. Another room or a restart of the game puts it away.
+- **The QR code** is made on the device and is always `ink` on white, with its 4 light modules around, on every background.
+- **Motion**: the sheet rises like the jam panel (260 ms, drawer); the full view, and everything with reduced motion, fades in 150 ms.
+
+| Package | Used for | Licence | Cost |
+|---|---|---|---|
+| `@capacitor/share` | Android's share sheet (the WebView has none) | MIT | free, no service behind it |
+| `qrcode-generator` | the QR code | MIT | free, no network |
+
 ### Sharp drawing
 The canvas has as many pixels as the phone really shows, up to 1440 across (`canvasSize` in `src/core/screen.ts`). Scenes keep working in the same 720-wide units: `openView` zooms the camera, and no scene deals with real pixels.
 

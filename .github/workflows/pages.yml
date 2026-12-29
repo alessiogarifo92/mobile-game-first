@@ -1,0 +1,111 @@
+name: Deploy web
+
+# Publishes the web build on GitHub Pages (#324), the address the game is shared with. Only main, and only a commit whose
+# CI is green: by itself when CI ends, or by hand from the Actions tab. While Pages is off (Settings > Pages > Source:
+# GitHub Actions) it says so and stops without failing.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deploy at a time; one already running is never cut short.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    # A pull request from a fork can have a branch called main too: only pushes to this repository count.
+    if: >-
+      github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      pages: read
+    outputs:
+      go: ${{ steps.check.outputs.go }}
+      sha: ${{ steps.check.outputs.sha }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          stop() { echo "::notice::Not deployed: $1"; echo "go=false" >> "$GITHUB_OUTPUT"; exit 0; }
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+          TIP=$(gh api "repos/$REPO/commits/main" --jq .sha)
+          [ "$SHA" = "$TIP" ] || stop "$SHA is no longer the tip of main."
+          GREEN=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$SHA&event=push&status=success" --jq .total_count)
+          [ "$GREEN" -gt 0 ] || stop "CI is not green on $SHA."
+          SOURCE=$(gh api "repos/$REPO/pages" --jq .build_type 2>/dev/null) || SOURCE=off
+          [ "$SOURCE" = workflow ] || stop "GitHub Pages is off. Turn it on at https://github.com/$REPO/settings/pages, Source: GitHub Actions."
+          echo "go=true" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: gate
+    if: needs.gate.outputs.go == 'true'
+    runs-on: ubuntu-latest
+    outputs:
+      entry: ${{ steps.check.outputs.entry }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.gate.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Check what is about to be published
+        id: check
+        run: |
+          # Nothing but the build: no links out of it, no source maps, no hidden files.
+          BAD=$(find dist \( -type l -o -name '*.map' -o -name '.*' \) -print)
+          [ -z "$BAD" ] || { echo "Not for publishing: $BAD"; exit 1; }
+          # The site lives under /<repository>/, so every address in the page is relative; the code has a hash in its name.
+          if grep -oE '(src|href)="/[^"]*"' dist/index.html; then echo "Absolute address in the page"; exit 1; fi
+          ENTRY=$(grep -oE 'assets/index-[A-Za-z0-9_-]+\.js' dist/index.html | head -1)
+          test -n "$ENTRY"
+          echo "entry=$ENTRY" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    # The gate can have stopped the build.
+    if: needs.build.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
+      - name: The new version is the one served
+        env:
+          PAGE: ${{ steps.deployment.outputs.page_url }}
+          ENTRY: ${{ needs.build.outputs.entry }}
+        run: |
+          for i in $(seq 1 20); do
+            if curl -fsS "$PAGE?check=$GITHUB_RUN_ID-$i" | grep -qF "$ENTRY" && curl -fsSo /dev/null "$PAGE$ENTRY"; then
+              echo "Live: $PAGE ($ENTRY)" | tee -a "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 6
+          done
+          echo "$PAGE does not serve $ENTRY after 2 minutes"
+          exit 1

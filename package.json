@@ -22,7 +22,9 @@
   "dependencies": {
     "@capacitor/android": "^8.5.2",
     "@capacitor/core": "^8.5.2",
-    "phaser": "^4.2.1"
+    "@capacitor/share": "^8.0.4",
+    "phaser": "^4.2.1",
+    "qrcode-generator": "^2.0.4"
   },
   "devDependencies": {
     "@capacitor/cli": "^8.5.2",

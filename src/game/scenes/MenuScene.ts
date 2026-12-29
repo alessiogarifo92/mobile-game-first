@@ -9,17 +9,22 @@ import { VIEW, type Rect } from '../../core/layout';
 import { REDUCED_MOTION_QUERY, prefersReducedMotion } from '../../core/motion';
 import { needsMapHint } from '../../core/onboarding';
 import { moreLevelsComing, stageInfo } from '../../core/stages';
+import { SHARE_URL } from '../../core/share';
 import { universeOfStage } from '../../core/universes';
 import { sfx } from '../audio';
 import { publishDebug } from '../debug';
-import { drawDoor, drawEasel, drawPainting, drawPill, drawRoundButton, drawTable, drawTurnedCanvas, fitText } from '../gallery';
+import { drawChevron, drawDoor, drawEasel, drawPainting, drawPill, drawQrSign, drawRoundButton, drawShareCard, drawShareIcon, drawTable, drawTurnedCanvas, fitText } from '../gallery';
+import { cardAnswered, cardClosed, takeCard } from '../share';
+import { openShareView, shareViewOpen } from '../shareView';
 import { LEVELS, STAGES, canOpen, getProgress, levelTitle, markOf, markTip, resetTips, setLanguage, setSound, stageTitle, t } from '../store';
 import { THEME } from '../theme';
 import { drawTin } from '../tin';
-import { button, label, lockIcon, screenBackground } from '../ui';
+import { button, label, lockIcon, onTap, screenBackground } from '../ui';
 import { onScreen, openView, viewHeight } from '../view';
 
 const KEYS = ['UP', 'DOWN', 'LEFT', 'RIGHT', 'PAGE_UP', 'PAGE_DOWN', 'HOME', 'END'] as const;
+/** The share row (#324) and its distance from the settings panel above it. */
+const SHARE_ROW = { gap: THEME.space.sm, h: 116 };
 
 /**
  * The map (#312): one room of the gallery per screen, its ten levels hung on the wall and today's level on the easel.
@@ -33,6 +38,8 @@ export class MenuScene extends Phaser.Scene {
   private pressed = false;
   /** When the wheel last changed room: it survives the restart, so one spin does not run through the universe. */
   private lastWheel = -Infinity;
+  /** The card that offers to share the game (#324) is on the wall: it stays through a relayout, not in another room. */
+  private shareCard = false;
   private settings: Phaser.GameObjects.Container | null = null;
   /** First-launch pointer at today's level (#190); null once a level was entered. */
   private hint: { levelId: number; x: number; y: number; animated: boolean } | null = null;
@@ -44,8 +51,13 @@ export class MenuScene extends Phaser.Scene {
     super('menu');
   }
 
-  relayoutData(): { settings: boolean; stage: number } {
-    return { settings: !!this.settings, stage: this.room.stage };
+  relayoutData(): { settings: boolean; stage: number; shareCard: boolean } {
+    return { settings: !!this.settings, stage: this.room.stage, shareCard: this.shareCard };
+  }
+
+  /** Nothing is open over the map: it can be reloaded without the player losing anything (main.ts). */
+  get idle(): boolean {
+    return !this.settings && !this.shareCard && !this.pressed && !shareViewOpen();
   }
 
   private get universe(): number {
@@ -62,7 +74,7 @@ export class MenuScene extends Phaser.Scene {
   }
 
   /** Opens on the room asked for (a door, the plan, the album) if its universe is open, else where the player is. */
-  create(data: { settings?: boolean; stage?: number; universe?: number } = {}): void {
+  create(data: { settings?: boolean; stage?: number; universe?: number; shareCard?: boolean } = {}): void {
     openView(this);
     // Phaser keeps the data of the last start: without this, coming back from a level would show the last room visited.
     this.scene.settings.data = {};
@@ -73,7 +85,8 @@ export class MenuScene extends Phaser.Scene {
     this.hint = null;
     this.currentLabel = null;
     this.room = roomView(LEVELS, progress, mapRoom(LEVELS, progress, data));
-    this.layout = roomLayout(this.viewHeight);
+    this.shareCard = data.shareCard ?? takeCard();
+    this.layout = roomLayout(this.viewHeight, this.shareCard);
     this.targets = roomTargets(this.layout, this.room, this.viewHeight, canOpen, todayLevel(LEVELS, progress));
 
     screenBackground(this, THEME.wall);
@@ -81,6 +94,7 @@ export class MenuScene extends Phaser.Scene {
     this.drawTableTop();
     this.drawDoors();
     this.drawHeader();
+    this.drawShareOffer();
     if (this.room.today !== null && needsMapHint(progress.completed, progress.seenTips)) this.drawHint(this.room.today);
     this.createInput();
     if (data.settings) this.openSettings();
@@ -132,6 +146,23 @@ export class MenuScene extends Phaser.Scene {
     label(this, mid, easel.card.y + easel.card.h * 0.76, t(markOf(id) === 'hard' ? 'map.paintingHard' : 'map.painting', { n: id }), THEME.type.xs, THEME.subCss).setDepth(1);
     const b = name.getBounds();
     this.currentLabel = { id, text: name.text, fontSize, left: b.left, right: b.right, top: b.top, bottom: b.bottom };
+  }
+
+  private drawShareOffer(): void {
+    const { share } = this.layout;
+    if (!share) return;
+    const g = this.add.graphics();
+    drawShareCard(this, g, share, SHARE_URL);
+    fitText(label(this, share.textX, share.titleY, t('share.cardTitle'), THEME.type.md).setOrigin(0, 0.5), THEME.type.md, share.titleWidth);
+    fitText(label(this, share.textX, share.lineY, t('share.cardLine'), THEME.type.sm, THEME.subCss, false).setOrigin(0, 0.5), THEME.type.sm, share.lineWidth);
+    const name = drawPill(this, g, share.button, t('share.button'), true);
+    name.x += 26;
+    drawShareIcon(g, name.x - name.width / 2 - 32, name.y, 36, THEME.white);
+  }
+
+  /** The room without the card, the wall at its full height again. */
+  private dropCard(): void {
+    this.scene.restart({ ...this.relayoutData(), shareCard: false });
   }
 
   private drawDoors(): void {
@@ -256,7 +287,14 @@ export class MenuScene extends Phaser.Scene {
   private act(tap: RoomTap | null): void {
     if (!tap) return;
     const today = todayLevel(LEVELS, getProgress());
-    if (tap.kind === 'level') this.play(tap.id);
+    if (tap.kind === 'share') {
+      openShareView('sheet', () => {
+        if (cardAnswered() && this.shareCard && this.scene.isActive()) this.dropCard();
+      });
+    } else if (tap.kind === 'closeShare') {
+      cardClosed();
+      this.dropCard();
+    } else if (tap.kind === 'level') this.play(tap.id);
     else if (tap.kind === 'room') this.goTo(tap.stage);
     else if (tap.kind === 'plan') this.scene.start('universes', { stage: this.room.stage });
     else if (tap.kind === 'settings') this.openSettings();
@@ -285,7 +323,8 @@ export class MenuScene extends Phaser.Scene {
     const w = 620;
     const h = 820;
     const x0 = (VIEW.width - w) / 2;
-    const y0 = (VIEW.height - h) / 2;
+    // The panel and the share row under it are centred together.
+    const y0 = (VIEW.height - h - SHARE_ROW.gap - SHARE_ROW.h) / 2;
     g.fillStyle(THEME.bg, 1);
     g.fillRoundedRect(x0, y0, w, h, THEME.radius.panel);
     const c = this.add.container(0, originY, [shade, g]).setDepth(10);
@@ -298,7 +337,7 @@ export class MenuScene extends Phaser.Scene {
       }));
     };
     // Re-entering the scene with the panel open applies a language change to every label at once.
-    const reopen = () => this.scene.restart({ settings: true, stage: this.room.stage });
+    const reopen = () => this.scene.restart({ ...this.relayoutData(), settings: true });
 
     c.add(label(this, VIEW.width / 2, y0 + 150, t('settings.language'), THEME.type.sm, THEME.subCss));
     LANGUAGES.forEach((lang, i) => {
@@ -328,8 +367,30 @@ export class MenuScene extends Phaser.Scene {
       this.settings = null;
       this.publish();
     });
+    this.addShareRow(c, { x: x0, y: y0 + h + SHARE_ROW.gap, w, h: SHARE_ROW.h });
     this.settings = c;
     this.publish();
+  }
+
+  /** Under the settings panel (#324): a paper row with a small QR code that opens the full one. */
+  private addShareRow(c: Phaser.GameObjects.Container, { x, y, w, h }: Rect): void {
+    const mid = y + h / 2;
+    const g = this.add.graphics();
+    g.fillStyle(THEME.paper, 1);
+    g.fillRoundedRect(x, y, w, h, THEME.radius.panel);
+    g.lineStyle(4, THEME.ink, 1);
+    g.strokeRoundedRect(x, y, w, h, THEME.radius.panel);
+    drawQrSign(g, x + 58, mid, 60);
+    drawChevron(g, x + w - 40, mid);
+    const textX = x + 112, room = w - 112 - 72;
+    const title = label(this, textX, mid - 20, t('share.row'), THEME.type.md).setOrigin(0, 0.5);
+    const line = label(this, textX, mid + 24, t('share.rowHint'), THEME.type.xs, THEME.subCss).setOrigin(0, 0.5);
+    fitText(title, THEME.type.md, room);
+    fitText(line, THEME.type.xs, room);
+    const zone = this.add.zone(x + w / 2, mid, w, h);
+    onTap(this, zone, () => openShareView('full'));
+    c.add([g, title, line, zone]);
+    this.settingsButtons.share = { x: x + w / 2, y: mid + c.y };
   }
 
   private publish(): void {
@@ -369,6 +430,7 @@ export class MenuScene extends Phaser.Scene {
       settingsButtons: this.settings ? this.settingsButtons : {},
       language: progress.language,
       settingsButton: this.layout.settingsButton,
+      shareCard: this.layout.share,
       mapHint: this.hint,
       currentLabel: this.currentLabel,
     });

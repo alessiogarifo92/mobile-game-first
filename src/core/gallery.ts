@@ -114,24 +114,59 @@ export interface RoomLayout {
   mainButton: Rect;
   albumButton: Rect;
   tin: { size: number; step: number; right: number };
+  /** The "share the game" card (#324), when the room makes space for it. */
+  share: ShareCardLayout | null;
 }
 
-/** Where everything of a room goes on a screen `viewHeight` tall: the wall takes the height the header and the table leave. */
-export function roomLayout(viewHeight: number): RoomLayout {
+export interface ShareCardLayout {
+  card: Rect;
+  /** White square of the QR code, quiet zone included. */
+  qr: Rect;
+  textX: number;
+  titleY: number;
+  lineY: number;
+  titleWidth: number;
+  lineWidth: number;
+  button: Rect;
+  close: Point;
+}
+
+/** The card lies between the doors and the table, `top` in mockup units. */
+function shareCard(top: number, height: number): ShareCardLayout {
+  // The code comes with its own white margin, so its square goes closer to the edge than the rest.
+  const pad = 11, side = height - 2 * pad;
+  const left = 12 + pad + side + 12, right = 378 - pad;
+  return {
+    card: box(12, top, 366, height), qr: box(12 + 6, top + 6, height - 12, height - 12),
+    textX: px(left), titleY: px(top + height * 0.2), lineY: px(top + height * 0.41),
+    titleWidth: px(332 - left), lineWidth: px(right - left),
+    button: box(left, top + height * 0.56, right - left, height * 0.44 - pad), close: { x: px(355), y: px(top + 21) },
+  };
+}
+
+/**
+ * Where everything of a room goes on a screen `viewHeight` tall: the wall takes the height the header and the table
+ * leave, and gives some of it to the share card when there is one, so the card never covers anything.
+ */
+export function roomLayout(viewHeight: number, withShare = false): RoomLayout {
   const short = viewHeight < SHORT_BELOW;
   const h = viewHeight / S;
   const top = short ? 42 : 64;
   const tableY = h - (short ? 140 : 222);
   const start = short ? 80 : WALL.top;
-  const fy = (tableY - 12 - start) / WALL.height;
+  const cardH = short ? 104 : 122;
+  // What hangs on the wall ends here: on the table, or on the share card.
+  const wallEnd = tableY - (withShare ? cardH + 10 : 0);
+  // Where the wall is low the boss canvas hangs right above the door, which is then lower too.
+  const doorH = h < 850 ? 40 : 44;
+  // A wall made shorter by the card also keeps its lowest paintings (down to 558) clear of the doors.
+  const fy = Math.min((wallEnd - 12 - start) / WALL.height, withShare ? (wallEnd - 16 - doorH - start) / (558 - WALL.top) : Infinity);
   const fx = Math.min(1, fy + 0.06);
   const y = (v: number) => start + (v - WALL.top) * fy;
   const hang = ([bx, by, bw, bh]: readonly [number, number, number, number]): Rect => box(bx + (bw * (1 - fx)) / 2, y(by), bw * fx, bh * fy);
   const canvas = hang([114, 340, 184, 158]);
   const mid = (canvas.x + canvas.w / 2) / S;
   const cardMax = 184;
-  // Where the wall is low the boss canvas hangs right above the door, which is then lower too.
-  const doorH = h < 850 ? 40 : 44;
   const rowY = tableY + (short ? 37 : 58);
   const btnH = short ? 54 : 62;
   const tin = short ? 50 : 68;
@@ -149,13 +184,14 @@ export function roomLayout(viewHeight: number): RoomLayout {
     },
     around: AROUND.map(hang),
     full: FULL.map(hang),
-    prevDoor: box(-10, tableY - 10 - doorH, 98, doorH),
-    nextDoor: box(390 - 88, tableY - 10 - doorH, 98, doorH),
+    prevDoor: box(-10, wallEnd - 10 - doorH, 98, doorH),
+    nextDoor: box(390 - 88, wallEnd - 10 - doorH, 98, doorH),
     tableY: px(tableY),
     rowY: px(rowY),
     mainButton: box(24, h - btnH - (short ? 12 : 34), 342, btnH),
     albumButton: box(272, rowY - 22, 94, 44),
     tin: { size: px(tin), step: px(tin + 10), right: px(332) },
+    share: withShare ? shareCard(tableY - cardH - 8, cardH) : null,
   };
 }
 
@@ -174,7 +210,8 @@ export function freePlace(layout: RoomLayout, room: Pick<RoomView, 'ids' | 'toda
 // ---------- taps and gestures ----------
 
 export type RoomTap =
-  | { kind: 'level'; id: number } | { kind: 'room'; stage: number } | { kind: 'plan' } | { kind: 'settings' } | { kind: 'today' } | { kind: 'album' };
+  | { kind: 'level'; id: number } | { kind: 'room'; stage: number } | { kind: 'plan' } | { kind: 'settings' } | { kind: 'today' } | { kind: 'album' }
+  | { kind: 'share' } | { kind: 'closeShare' };
 
 export interface TapTarget {
   tap: RoomTap;
@@ -193,6 +230,11 @@ export function roomTargets(layout: RoomLayout, room: RoomView, viewHeight: numb
   const out: TapTarget[] = [];
   const add = (tap: RoomTap, rect: Rect) => out.push({ tap, rect: touchArea(rect, viewHeight) });
   const round = (p: Point): Rect => ({ x: p.x - layout.buttonRadius, y: p.y - layout.buttonRadius, w: 2 * layout.buttonRadius, h: 2 * layout.buttonRadius });
+  if (layout.share) {
+    // The close button first: grown to a finger's size, the two areas meet.
+    add({ kind: 'closeShare' }, round(layout.share.close));
+    add({ kind: 'share' }, layout.share.button);
+  }
   add({ kind: 'plan' }, round(layout.planButton));
   add({ kind: 'settings' }, round(layout.settingsButton));
   if (today !== null) add({ kind: 'today' }, layout.mainButton);
