@@ -33,6 +33,7 @@ import { FILM_PEEL_MS, peelFrame } from '../../core/film';
 import { ROOF_DEPTH, roofTies, tunnelRoof } from '../../core/tunnel';
 import { sfx } from '../audio';
 import { publishDebug } from '../debug';
+import { countWin } from '../share';
 import {
   LEVELS, STAGES, canOpen, getProgress, hintAvailable, levelBand, levelHint, levelTitle, markCompleted, markOf, markTip, recordDefeat, setSkin, setSound, stageTitle, t, tipSeen,
 } from '../store';
@@ -1376,6 +1377,7 @@ export class PlayScene extends Phaser.Scene {
       this.completedStage = newlyCompletedStage(LEVELS, before, this.level.id);
       this.completedUniverse = newlyCompletedUniverse(LEVELS, before, this.level.id);
       markCompleted(this.level.id);
+      countWin(!before.includes(this.level.id));
       // #178: the panel opens now, fading in, rather than after a dead gap in which a tap meant for the board would
       // land on a panel button the moment it armed.
       sfx.win();

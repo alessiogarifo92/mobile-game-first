@@ -199,3 +199,20 @@ test('without a clipboard the code is shown read-only in the same panel, Close o
   await press(page, close);
   await expect(panel).toBeHidden();
 });
+
+test('a tap on the code panel (#324) presses none of the buttons behind it', async ({ page }) => {
+  await openData(page);
+  const buttons = await mix<Buttons>(page, 'buttons');
+  await tap(page, buttons.paste!.x, buttons.paste!.y);
+  const panel = page.getByRole('dialog', { name: 'Paste your save code' });
+  await expect(panel).toBeVisible();
+  const box = (await page.locator('canvas').boundingBox())!;
+  const k = box.width / 720;
+  for (const name of ['reset', 'home']) {
+    await page.touchscreen.tap(box.x + buttons[name]!.x * k, box.y + buttons[name]!.y * k);
+    await page.waitForTimeout(250);
+    expect(await mix(page, 'scene'), name).toBe('data');
+    expect(await mix(page, 'overlay'), name).toBe(false);
+    await expect(panel).toBeVisible();
+  }
+});

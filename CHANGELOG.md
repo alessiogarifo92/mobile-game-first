@@ -2,6 +2,13 @@
 
 ## Non rilasciato
 
+### Condividi il gioco (#324)
+
+- Nelle impostazioni la riga **Condividi Mix & Splash** apre un codice QR a tutto schermo, con "Condividi" (il menu del telefono) e "Copia link".
+- Dopo un quadro vinto, ogni tanto la sala mostra una scheda per sfidare un amico: la prima volta dopo 3 quadri nuovi, poi dopo altri 10. Si chiude con la ✕ e non torna più dopo aver condiviso, copiato il link, chiuso la scheda due volte o averla vista cinque volte.
+- Sul web la nuova versione si carica da sola quando si è sulla mappa, mai durante un livello. Pronto il workflow che pubblica il gioco su GitHub Pages.
+- Uno swipe laterale che finisce sopra un pulsante non lo preme più.
+
 ## 0.8.0 — la galleria (24 dicembre 2026)
 
 **Il gioco ha una veste nuova**: la galleria. La mappa è un museo con le sue sale, i secchielli sono barattoli di vernice rotondi, la schermata di gioco, la vittoria e l'ingorgo sono ridisegnati e le animazioni sono nuove. Il disegno è più nitido e i font sono nel gioco, anche offline.

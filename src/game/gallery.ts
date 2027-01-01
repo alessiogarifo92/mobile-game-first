@@ -1,10 +1,12 @@
 import type Phaser from 'phaser';
 import { VIEW, type Point, type Rect } from '../core/layout';
-import type { RoomLayout } from '../core/gallery';
+import type { RoomLayout, ShareCardLayout } from '../core/gallery';
 import type { Level } from '../core/level';
 import { TITLE_MIN_SIZE, fitHeaderTitle } from '../core/mapLayout';
+import { makeQr } from '../core/qr';
 import { THEME } from './theme';
 import { cellAt, drawPicture, textStyle } from './ui';
+import { density } from './view';
 
 /** What the gallery map and the museum plan are drawn with (#312): paintings, canvases, easel, table, buttons. */
 
@@ -93,6 +95,51 @@ export function drawEasel(g: G, level: Level, easel: RoomLayout['easel'], cardWi
   g.fillRoundedRect(mid - cardWidth / 2 + 2, card.y + 3 * S, cardWidth, card.h, 5);
   g.fillStyle(THEME.paper, 1);
   g.fillRoundedRect(mid - cardWidth / 2, card.y, cardWidth, card.h, 5);
+}
+
+/** The card that offers to share the game (#324): paper with an ink outline, the QR code on white, the close cross. */
+export function drawShareCard(scene: Phaser.Scene, g: G, share: ShareCardLayout, url: string): void {
+  const { card, qr: box, close } = share;
+  g.fillStyle(THEME.paper, 1);
+  g.fillRoundedRect(card.x, card.y, card.w, card.h, THEME.radius.panel);
+  g.lineStyle(2 * S, THEME.ink, 1);
+  g.strokeRoundedRect(card.x, card.y, card.w, card.h, THEME.radius.panel);
+  g.fillStyle(THEME.white, 1);
+  g.fillRect(box.x, box.y, box.w, box.h);
+  const qr = makeQr(url);
+  // Whole pixels of the canvas, or the modules would come out uneven and hard to read.
+  const d = density(scene);
+  const module = Math.floor((box.w * d) / qr.size) / d;
+  const left = Math.round((box.x + (box.w - module * qr.size) / 2) * d) / d, top = Math.round((box.y + (box.h - module * qr.size) / 2) * d) / d;
+  g.fillStyle(THEME.ink, 1);
+  for (const { x, y, length } of qr.runs) g.fillRect(left + x * module, top + y * module, length * module, module);
+  for (const s of [1, -1]) polyline(g, [[close.x - 6 * S, close.y - 6 * S * s], [close.x + 6 * S, close.y + 6 * S * s]], 2.6 * S, THEME.ink);
+}
+
+/** A sign that says "QR code": the three corner squares and a few modules. It is not a code to read. */
+export function drawQrSign(g: G, x: number, y: number, size: number): void {
+  const m = size / 9, left = x - size / 2, top = y - size / 2;
+  g.lineStyle(m * 0.9, THEME.ink, 1);
+  g.fillStyle(THEME.ink, 1);
+  for (const [cx, cy] of [[0, 0], [5.5, 0], [0, 5.5]] as const) {
+    g.strokeRect(left + (cx + 0.45) * m, top + (cy + 0.45) * m, 2.6 * m, 2.6 * m);
+    g.fillRect(left + (cx + 1.35) * m, top + (cy + 1.35) * m, 0.8 * m, 0.8 * m);
+  }
+  for (const [cx, cy] of [[5.5, 5.5], [7.5, 5.5], [6.5, 6.5], [5.5, 7.5], [7.5, 7.5]] as const) g.fillRect(left + cx * m, top + cy * m, m, m);
+}
+
+/** An arrow head that says the row opens something. */
+export function drawChevron(g: G, x: number, y: number): void {
+  polyline(g, [[x - 5, y - 14], [x + 7, y], [x - 5, y + 14]], 6, THEME.ink);
+}
+
+/** The share sign, three dots joined, centred on (x, y). */
+export function drawShareIcon(g: G, x: number, y: number, size: number, color: number): void {
+  const k = size / 24;
+  const dots = [[-6, 0], [6, -7], [6, 7]] as const;
+  for (const [dx, dy] of dots.slice(1)) polyline(g, [[x - 6 * k, y], [x + dx * k, y + dy * k]], 2 * k, color);
+  g.fillStyle(color, 1);
+  for (const [dx, dy] of dots) g.fillCircle(x + dx * k, y + dy * k, 3 * k);
 }
 
 /** The table at the bottom of a room, from `y` down. */

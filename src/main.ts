@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core';
 import Phaser from 'phaser';
 import { canvasSize, densityOff, logicalHeight, relayoutAction } from './core/screen';
 import { AlbumScene } from './game/scenes/AlbumScene';
@@ -69,6 +70,16 @@ new ResizeObserver(() => {
   window.clearTimeout(resizeTimer);
   resizeTimer = window.setTimeout(applyResize, 150);
 }).observe(host);
+
+// Web only: a new version takes over in the background, but the open page is still the old one. Load it as soon as the
+// map is open with nothing over it, never in a level. The first visit has no old version, so it never reloads.
+if ('serviceWorker' in navigator && navigator.serviceWorker.controller && !Capacitor.isNativePlatform()) {
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    window.setInterval(() => {
+      if (game.scene.isActive('menu') && (game.scene.getScene('menu') as MenuScene).idle) window.location.reload();
+    }, 500);
+  }, { once: true });
+}
 
 /** Read-only: where everything visible is, so tests can prove nothing is drawn or tappable outside the screen. */
 window.__mixBounds = () => {
