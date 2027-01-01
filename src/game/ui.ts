@@ -30,7 +30,8 @@ export interface ButtonOptions {
 /**
  * Makes `zone` call `onClick` on a tap released over it. With `armMs`, taps in the first `armMs` after it appears, and
  * taps that started before then, are ignored (#161). A sideways swipe that ends over the zone is not a tap (#324): it is
- * left to the scene, which may turn a page with it.
+ * left to the scene, which may turn a page with it. Nor is a tap on a page element above the canvas (the share view, the
+ * save code panel): Phaser listens to the whole window, so it reports that one over the zone behind too.
  */
 export function onTap(scene: Phaser.Scene, zone: Phaser.GameObjects.Zone, onClick: () => void, armMs?: number): void {
   zone.setInteractive({ useHandCursor: true });
@@ -46,6 +47,7 @@ export function onTap(scene: Phaser.Scene, zone: Phaser.GameObjects.Zone, onClic
     pressed = false;
   });
   zone.on('pointerup', (p: Phaser.Input.Pointer, _x: number, _y: number, e: Phaser.Types.Input.EventData) => {
+    if (p.upElement !== scene.game.canvas) return;
     const { x, y, downX, downY } = onScreen(scene, p);
     const gesture = gestureOf(x - downX, y - downY);
     if (gesture === 'next' || gesture === 'prev') return;

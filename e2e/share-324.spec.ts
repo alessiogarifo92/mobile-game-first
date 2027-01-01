@@ -246,3 +246,68 @@ test('a sideways swipe over a button is not a tap on it: the settings stay open,
   await swipe(await next(), 150);
   expect(await mix(page, 'page')).toBe(0);
 });
+
+/** A tap with a real finger (touch events) or with the mouse, at a point of the page. */
+const press = (page: Page, touch: boolean, { x, y }: Point) => (touch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
+/** Where a point of the game is on the page. */
+async function onPage(page: Page, at: Point): Promise<Point> {
+  const box = (await page.locator('canvas').boundingBox())!;
+  const k = box.width / 720;
+  return { x: box.x + at.x * k, y: box.y + at.y * k };
+}
+/** The part of the open view at a point of the page: one of its buttons, its plain content, or nothing of it. */
+const viewPart = (page: Page, at: Point) => page.evaluate(({ x, y }) => {
+  const el = document.elementFromPoint(x, y);
+  return el?.closest('#share-view > div') ? (el.closest('button') ? 'button' : 'content') : null;
+}, at);
+
+for (const touch of [true, false]) {
+  const how = touch ? 'finger' : 'mouse';
+
+  test(`a tap on the full view (${how}) presses none of the settings buttons behind it`, async ({ page }) => {
+    await page.setViewportSize(LONG);
+    await open(page);
+    await openFull(page);
+    const buttons = await mix<Record<string, Point>>(page, 'settingsButtons');
+    const progress = () => page.evaluate((k) => localStorage.getItem(k), KEY);
+    const before = await progress();
+    for (const name of ['sound-on', 'lang-it', 'howto', 'replay-tutorial', 'progress']) {
+      const at = await onPage(page, buttons[name]!);
+      expect(await viewPart(page, at), name).toBe('content');
+      await press(page, touch, at);
+      await page.waitForTimeout(250);
+      expect(await mix(page, 'scene'), name).toBe('menu');
+      expect(await mix(page, 'settingsOpen'), name).toBe(true);
+      expect(await mix(page, 'language'), name).toBe('en');
+      expect(await progress(), name).toBe(before);
+      await expect(view(page)).toBeVisible();
+    }
+    // Once the view is closed the same buttons work again.
+    await page.locator('#share-close').click();
+    await expect(view(page)).toHaveCount(0);
+    await press(page, touch, await onPage(page, buttons.howto!));
+    await waitScene(page, 'howto');
+  });
+
+  test(`a tap on the sheet (${how}) opens no painting behind it`, async ({ page }) => {
+    await page.setViewportSize(LONG);
+    await open(page, { wins: 3 });
+    await openSheet(page);
+    // The sheet has risen: its content is where it stays.
+    await page.waitForTimeout(600);
+    const stage = await mix<number>(page, 'stage');
+    const nodes = (await mix<(Point & { stage: number; unlocked: boolean })[]>(page, 'nodes')).filter((n) => n.stage === stage && n.unlocked);
+    const behind: Point[] = [];
+    for (const n of nodes) {
+      const at = await onPage(page, n);
+      if (await viewPart(page, at) === 'content') behind.push(at);
+    }
+    expect(behind.length).toBeGreaterThan(0);
+    for (const at of behind) {
+      await press(page, touch, at);
+      await page.waitForTimeout(250);
+      expect(await mix(page, 'scene')).toBe('menu');
+      await expect(view(page)).toBeVisible();
+    }
+  });
+}
